@@ -10,5 +10,5 @@
     "skipLibCheck": true,
     "noEmitOnError": false
   },
-  "include": ["types.ts", "admin.main.ts", "admin.governance.ts"]
+  "include": ["types.ts", "admin.template.ts", "admin.main.ts", "admin.governance.ts"]
 }

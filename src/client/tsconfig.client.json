@@ -8,8 +8,7 @@
     "strict": false,
     "allowJs": true,
     "skipLibCheck": true,
-    "noEmitOnError": false,
-    "removeComments": false
+    "noEmitOnError": false
   },
-  "include": ["types.ts", "app.main.ts", "app.security.ts", "app.v20.ts"]
+  "include": ["types.ts", "app.template.ts", "app.main.ts", "app.security.ts", "app.v20.ts"]
 }
