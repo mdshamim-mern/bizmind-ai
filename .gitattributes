@@ -1,0 +1,3 @@
+# Compiled browser bundles generated from src/client/*.ts
+public/assets/js/*.js linguist-generated=true
+admin/assets/js/*.js linguist-generated=true

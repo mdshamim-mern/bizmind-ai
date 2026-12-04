@@ -1,0 +1,15 @@
+{
+  "compilerOptions": {
+    "target": "ES2020",
+    "module": "None",
+    "lib": ["ES2020", "DOM", "DOM.Iterable"],
+    "outDir": "../../public/assets/js",
+    "rootDir": ".",
+    "strict": false,
+    "allowJs": true,
+    "skipLibCheck": true,
+    "noEmitOnError": false,
+    "removeComments": false
+  },
+  "include": ["types.ts", "app.main.ts", "app.security.ts", "app.v20.ts"]
+}
