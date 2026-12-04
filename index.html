@@ -1,25 +1,130 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="bn" id="htmlRoot">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta http-equiv="refresh" content="0; url=./public/index.html" />
-  <title>BizMind AI — Redirecting to Dashboard</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#f4f7fe" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>BizMind AI — Multi-Agent Retail Co-Pilot &amp; Digital Twin</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script>
-    window.location.replace('./public/index.html');
+    (function(){try{if(localStorage.getItem('bizmind_theme')==='dark'){document.documentElement.classList.add('dark');}}catch(e){}})();
   </script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="manifest" href="./manifest.webmanifest" />
   <style>
-    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; display: flex; align-items: center; justify-content: center; min-height: 100vh; margin: 0; background: #0f172a; color: #f8fafc; text-align: center; }
-    .card { padding: 2rem; border-radius: 12px; background: #1e293b; box-shadow: 0 10px 25px rgba(0, 0, 0, 0.3); max-width: 420px; }
-    a.btn { display: inline-block; margin-top: 1rem; padding: 0.75rem 1.5rem; background: #3b82f6; color: #ffffff; text-decoration: none; border-radius: 8px; font-weight: 600; }
-    a.btn:hover { background: #2563eb; }
+    :root {
+      --bg-base: #f4f7fe;
+      --bg-mesh-1: rgba(99, 102, 241, 0.14);
+      --bg-mesh-2: rgba(16, 185, 129, 0.12);
+      --bg-mesh-3: rgba(14, 165, 233, 0.08);
+      --card-bg: rgba(255, 255, 255, 0.90);
+      --card-border: rgba(148, 163, 184, 0.28);
+      --card-shadow: 0 10px 30px -10px rgba(15, 23, 42, 0.08);
+      --glass-chrome: rgba(255, 255, 255, 0.84);
+      --text-primary: #0f172a;
+      --text-muted: #475569;
+      --input-bg: #ffffff;
+      --sub-surface: rgba(241, 245, 249, 0.88);
+      --chat-surface: rgba(241, 245, 249, 0.92);
+    }
+    html.dark {
+      --bg-base: #050814;
+      --bg-mesh-1: rgba(99, 102, 241, 0.28);
+      --bg-mesh-2: rgba(16, 185, 129, 0.20);
+      --bg-mesh-3: rgba(56, 189, 248, 0.18);
+      --card-bg: linear-gradient(145deg, rgba(22, 33, 62, 0.62) 0%, rgba(11, 18, 36, 0.52) 100%);
+      --card-border: rgba(255, 255, 255, 0.14);
+      --card-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.16), 0 18px 42px -14px rgba(0, 0, 0, 0.68);
+      --glass-chrome: rgba(8, 13, 28, 0.72);
+      --text-primary: #f8fafc;
+      --text-muted: #cbd5e1;
+      --input-bg: rgba(15, 23, 42, 0.65);
+      --sub-surface: rgba(255, 255, 255, 0.055);
+      --chat-surface: rgba(6, 10, 24, 0.58);
+    }
+    body {
+      font-family: 'Hind Siliguri', 'Inter', sans-serif;
+      background-color: var(--bg-base);
+      color: var(--text-primary);
+      background-image:
+        radial-gradient(circle at 10% 8%, var(--bg-mesh-1) 0%, transparent 42%),
+        radial-gradient(circle at 88% 14%, var(--bg-mesh-2) 0%, transparent 40%),
+        radial-gradient(circle at 52% 88%, var(--bg-mesh-3) 0%, transparent 46%);
+      background-attachment: fixed;
+      transition: background-color 0.25s ease, color 0.25s ease;
+      -webkit-font-smoothing: antialiased;
+      line-height: 1.55;
+    }
+    .text-muted { color: var(--text-muted); }
+    .glass-chrome {
+      background: var(--glass-chrome);
+      backdrop-filter: blur(20px) saturate(160%);
+      -webkit-backdrop-filter: blur(20px) saturate(160%);
+      border-color: var(--card-border);
+    }
+    .bento-card {
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      box-shadow: var(--card-shadow);
+      border-radius: 1.25rem;
+      transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+    html.dark .bento-card {
+      backdrop-filter: blur(18px) saturate(145%);
+      -webkit-backdrop-filter: blur(18px) saturate(145%);
+    }
+    .bento-card:hover { border-color: rgba(99, 102, 241, 0.45); }
+    .sub-glass-row { background: var(--sub-surface); border: 1px solid var(--card-border); }
+    .chat-glass-box { background: var(--chat-surface); border: 1px solid var(--card-border); }
+    .side-nav-btn.active {
+      background: linear-gradient(135deg, #4f46e5 0%, #0ea5e9 100%);
+      color: #ffffff !important;
+      box-shadow: 0 8px 22px -4px rgba(79, 70, 229, 0.50);
+    }
+    .bnav-btn.active { color: #4f46e5; }
+    html.dark .bnav-btn.active { color: #a5b4fc; }
+    .bnav-btn.active .bnav-dot { background: rgba(99, 102, 241, 0.22); }
+    .glass-input { background: var(--input-bg); border: 1px solid var(--card-border); color: var(--text-primary); }
+    html.dark select.glass-input option { background-color: #0b1224; color: #f8fafc; }
+    .fade-in-up { animation: fadeInUp 0.24s ease-out both; }
+    @keyframes fadeInUp { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    
+    /* Mobile-First Ergonomics & Budget Android 60fps Optimization */
+    html, body { max-width: 100%; overflow-x: hidden; }
+    *, *::before, *::after { box-sizing: border-box; }
+    select, input, textarea { max-width: 100%; }
+
+    body { min-height: 100dvh; line-height: 1.65; }
+    @media (max-width: 767px) {
+      input, select, textarea { font-size: 16px !important; }
+      button, select { min-height: 44px; }
+      html.dark .bento-card { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; background: rgba(13, 20, 38, 0.94); }
+    }
+    .safe-pt { padding-top: env(safe-area-inset-top); }
+
+    .safe-pb { padding-bottom: max(0.5rem, env(safe-area-inset-bottom)); }
+  
+    .skeleton-shimmer {
+      background: linear-gradient(90deg, rgba(148,163,184,0.12) 25%, rgba(148,163,184,0.28) 50%, rgba(148,163,184,0.12) 75%);
+      background-size: 200% 100%;
+      animation: bmShimmer 1.3s infinite linear;
+      border-radius: 10px;
+    }
+    @keyframes bmShimmer { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
+
   </style>
 </head>
-<body>
-  <div class="card">
-    <h1>BizMind AI Dashboard</h1>
-    <p>Redirecting to the 10-section BizMind AI BI Dashboard...</p>
-    <a class="btn" href="./public/index.html">Open BizMind AI Dashboard</a>
-  </div>
+<body class="min-h-screen flex flex-col overflow-x-hidden">
+  <div id="bizmindAppRoot"></div>
+  <script defer src="/assets/js/app.template.js"></script>
+  <script defer src="/assets/js/app.main.js"></script>
+  <script defer src="/assets/js/app.security.js"></script>
+  <script defer src="/assets/js/app.v20.js"></script>
 </body>
 </html>
