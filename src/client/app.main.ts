@@ -190,6 +190,8 @@ const dict = {
     let backtestChart = null;
     let twinChart = null;
     let chatHistory = [];
+    let liveServerTrace = null;
+    let liveServerLatencyMs = null;
     let currentTrace = [];
 
     const L = (bn, en) => (lang === 'bn' ? bn : en);
@@ -328,6 +330,8 @@ const dict = {
       const nextShopId = (user && user.shopId) || 'shop_demo_rahim';
       if (prevShopId !== nextShopId || prevRole !== role) {
         chatHistory = [];
+        liveServerTrace = null;
+        liveServerLatencyMs = null;
         aiUsedCount = isDemo ? 18 : 0;
       }
       session = {
@@ -474,8 +478,8 @@ const dict = {
     }
 
     function renderAgentTrace() {
-      currentTrace = buildSixAgentTrace(lastTraceQuery);
-      const totalMs = currentTrace.reduce((s, x) => s + x.ms, 0);
+      currentTrace = liveServerTrace || buildSixAgentTrace(lastTraceQuery);
+      const totalMs = liveServerLatencyMs != null ? liveServerLatencyMs : currentTrace.reduce((s, x) => s + x.ms, 0);
       document.getElementById('traceTotalMs').textContent = `${fmtNum(totalMs)} ${L('মি.সে.', 'ms')}`;
       document.getElementById('agentTraceList').innerHTML = currentTrace
         .map((s, idx) => {
@@ -682,6 +686,7 @@ const dict = {
             history: chatHistory.slice(-7, -1).map((m) => ({ role: m.role === 'user' ? 'user' : 'model', text: m.text })),
             shopContext: {
               shopName: L(shopState.nameBn, shopState.nameEn),
+              revenueBdt: shopState.sales.reduce((s, x) => s + Number(x.rev || 0), 0),
               products: shopState.products,
               baki: shopState.baki,
               salesCount: shopState.sales.length
@@ -692,6 +697,18 @@ const dict = {
           const json = await resp.json();
           if (json && json.answer) {
             chatHistory[chatHistory.length - 1] = { role: 'ai', text: json.answer };
+            if (Array.isArray(json.trace) && json.trace.length > 0) {
+              liveServerTrace = json.trace.map((st) => ({
+                agent: st.agent,
+                type: st.toolType === 'SQL_DB_TOOL' ? 'SQL DB TOOL' : st.toolType === 'PGVECTOR_RAG' ? 'PGVECTOR RAG' : st.toolType,
+                badge: st.executionMode === 'live-llm' ? 'LIVE LLM' : String(st.toolType || '').replace(/_/g, ' '),
+                ms: Number(st.durationMs || 0),
+                thought: st.thought || '',
+                tool: st.toolCalled || '',
+                res: st.resultSummary || '',
+              }));
+              liveServerLatencyMs = typeof json.latencyMs === 'number' ? json.latencyMs : null;
+            }
             renderShopContent();
             return;
           }
@@ -772,6 +789,8 @@ const dict = {
       document.getElementById('logoutBtn').addEventListener('click', () => {
         session = null;
         chatHistory = [];
+        liveServerTrace = null;
+        liveServerLatencyMs = null;
         aiUsedCount = 18;
         try { window.localStorage.removeItem('bizmind_session'); window.localStorage.removeItem('bizmind_active_tab'); } catch (_e) {}
         renderAiChat();
