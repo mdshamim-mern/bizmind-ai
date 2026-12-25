@@ -3,7 +3,7 @@ import cors from 'cors';
 import path from 'path';
 import { attachSession, requireRoles, requireSuperAdmin, signSessionToken, type AuthedRequest, type UserRole } from './modules/security/rbac-route-guard';
 import { checkGuardrails, optimizeExpiryDiscount, scoreCustomerCreditRisk } from './modules/ai-agents/advanced-ai-decision.service';
-import { runSixAgentStateGraph } from './modules/ai-agents/langgraph-multi-agent';
+import { runSixAgentStateGraph, runLiveSixAgentStateGraph } from './modules/ai-agents/langgraph-multi-agent';
 import { run90DayBacktest } from './modules/ai-agents/backtest-90day.engine';
 import { runDigitalTwinSimulation } from './modules/ai-agents/digital-twin.service';
 import { BARCODE_CATALOG, buildWasteMarketingBundle, simulateFinSphereCreditReadiness } from './modules/ai-agents/part2-edge-vision-finsphere.service';
@@ -312,7 +312,7 @@ app.post('/api/v1/inventory/spoilage-risk', (req, res) => res.json(scoreSpoilage
 app.post('/api/v1/reconciliation/po-invoice', (req, res) => res.json(reconcilePoInvoice(Number(req.body?.poPrice ?? 58), Number(req.body?.invoicePrice ?? 62), Number(req.body?.orderedQty ?? 50), Number(req.body?.receivedQty ?? 50))));
 app.post('/api/v1/ai/rule-confidence', (_req, res) => res.json(computeRuleBasedConfidence(90, 5.8, 96)));
 app.post('/api/v1/pos/cash-reconcile', (req, res) => res.json(reconcileDailyCash(35900, 2000, 1200, Number(req.body?.countedCashBdt ?? 36500))));
-app.post('/api/v1/ai/multi-agent-trace', (req, res) => {
+app.post('/api/v1/ai/multi-agent-trace', async (req, res) => {
   const msg = String(req.body?.message || '');
   const g = checkGuardrails(msg);
   if (!g.safe) {
@@ -320,7 +320,8 @@ app.post('/api/v1/ai/multi-agent-trace', (req, res) => {
     res.json({ blocked: true, answer: g.reason, trace: [] });
     return;
   }
-  res.json(runSixAgentStateGraph(msg, req.body?.lang === 'en' ? 'en' : 'bn'));
+  const out = await runLiveSixAgentStateGraph(msg, req.body?.lang === 'en' ? 'en' : 'bn', req.body?.shopContext);
+  res.json(out);
 });
 app.get('/api/v1/ai/backtest-90d', (_req, res) => res.json(run90DayBacktest()));
 app.post('/api/v1/ai/digital-twin', (req, res) => res.json(runDigitalTwinSimulation({ rainyDays: Number(req.body?.rainyDays ?? 3), sugarPriceChangePct: Number(req.body?.sugarPriceChangePct ?? 10), eidStockBoostPct: Number(req.body?.eidStockBoostPct ?? 50) })));
