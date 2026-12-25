@@ -692,3 +692,26 @@ export function forecastFromShopCsv(csvText: string, rainyDays = 0, isFestivalWe
   );
   return { ok: true as const, skuCount: forecasts.length, forecasts };
 }
+
+export function getRawUserById(userId: string): UserAccount | undefined {
+  return users.get(userId);
+}
+
+export function hydratePersistedUser(user: UserAccount, shopName?: string): void {
+  const email = user.email.toLowerCase();
+  for (const existing of users.values()) {
+    if (existing.email === email) return;
+  }
+  users.set(user.id, { ...user, email });
+  if (!tenantData.has(user.shopId)) {
+    tenantData.set(user.shopId, {
+      shopId: user.shopId,
+      shopName: shopName || `${user.name}'s Shop`,
+      isDemo: Boolean(user.isDemo),
+      todaySalesBdt: 0,
+      netProfitBdt: 0,
+      creditDuesBdt: 0,
+      items: [],
+    });
+  }
+}

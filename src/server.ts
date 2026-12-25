@@ -39,7 +39,10 @@ import {
   validateDeveloperApiKey,
   verifyAuditChain,
   verifyEmailToken,
+  getRawUserById,
+  hydratePersistedUser,
 } from './modules/security/hardened-auth-and-tenant.service';
+import { isNeonConfigured, persistUserToNeon, findUserInNeonByEmail } from './modules/security/neon-user-store';
 
 const app = express();
 const STARTED_AT = Date.now();
@@ -91,6 +94,7 @@ app.get('/health', (_req, res) => {
     version: '2.9.0',
     demoMode: process.env.DEMO_MODE !== 'false',
     aiMode: process.env.GEMINI_API_KEY ? 'live-gemini-3.8-flash' : 'focused-local-analyzer',
+    dbMode: isNeonConfigured() ? 'neon-postgresql' : 'in-memory-sandbox',
     auditChainValid: audit.valid,
     timestamp: new Date().toISOString(),
   });
@@ -128,7 +132,10 @@ app.get('/api/v1/public-ai/health', (_req, res) => {
 });
 
 // --- Hardened Auth, Staff Invite, PIN & Session Endpoints ---
-app.post('/api/v1/auth/signup', (req, res) => {
+app.post('/api/v1/auth/signup', async (req, res) => {
+  const existingDb = await findUserInNeonByEmail(req.body?.email);
+  if (existingDb) hydratePersistedUser(existingDb.user, existingDb.shopName);
+
   const out = signupOwner({
     name: req.body?.name,
     shopName: req.body?.shopName,
@@ -139,12 +146,19 @@ app.post('/api/v1/auth/signup', (req, res) => {
     ip: req.ip || '127.0.0.1',
   });
   if (!out.ok) { res.status(out.status).json({ error: out.error }); return; }
+
+  const rawUser = getRawUserById(out.user.id);
+  const persisted = rawUser ? await persistUserToNeon(rawUser, String(req.body?.shopName || '').trim()) : false;
+
   const token = signSessionToken({ userId: out.user.id, shopId: out.user.shopId, role: out.user.role, plan: out.user.plan, isDemo: false }, 7200);
   setAuthCookies(res, token, out.session.refreshToken);
-  res.status(201).json({ token, user: out.user, emailVerified: false, verifyLinkHint: `/api/v1/auth/verify-email?token=${out.verifyToken}` });
+  res.status(201).json({ token, user: out.user, persistedToNeon: persisted, emailVerified: false, verifyLinkHint: `/api/v1/auth/verify-email?token=${out.verifyToken}` });
 });
 
-app.post('/api/v1/auth/login', (req, res) => {
+app.post('/api/v1/auth/login', async (req, res) => {
+  const dbUser = await findUserInNeonByEmail(req.body?.email);
+  if (dbUser) hydratePersistedUser(dbUser.user, dbUser.shopName);
+
   const out = loginWithEmail({
     email: req.body?.email,
     password: req.body?.password,
