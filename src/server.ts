@@ -90,7 +90,7 @@ app.get('/health', (_req, res) => {
     uptimeSec: Math.floor((Date.now() - STARTED_AT) / 1000),
     version: '2.9.0',
     demoMode: process.env.DEMO_MODE !== 'false',
-    aiMode: process.env.GEMINI_API_KEY ? 'live-gemini-2.5-flash' : 'focused-local-analyzer',
+    aiMode: process.env.GEMINI_API_KEY ? 'live-gemini-3.8-flash' : 'focused-local-analyzer',
     auditChainValid: audit.valid,
     timestamp: new Date().toISOString(),
   });
@@ -417,10 +417,10 @@ app.post('/api/v1/public-ai/chat', async (req, res) => {
       { role: 'user', parts: [{ text: `${msg}\n\n[Role: ${role}] [Shop Context: ${JSON.stringify(req.body?.shopContext || {})}]` }] },
     ];
     for (const att of [
-      { model: 'gemini-2.5-flash', useSearch: true },
-      { model: 'gemini-2.5-flash', useSearch: false },
-      { model: 'gemini-2.5-flash-lite', useSearch: false },
-      { model: 'gemini-2.0-flash', useSearch: false },
+      { model: 'gemini-3.8-flash', useSearch: true },
+      { model: 'gemini-3.8-flash', useSearch: false },
+      { model: 'gemini-3.5-flash-lite', useSearch: false },
+      { model: 'gemini-3.6-flash', useSearch: false },
     ]) {
       try {
         const body: any = { systemInstruction: { parts: [{ text: sys }] }, contents };

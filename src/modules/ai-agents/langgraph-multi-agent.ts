@@ -31,7 +31,7 @@ export interface MultiAgentGraphOutput {
   trace: AgentTraceStep[];
   generativeUi: GenerativeUiBlock[];
   totalDurationMs: number;
-  aiMode?: 'live-gemini-2.5-flash' | 'deterministic-fallback';
+  aiMode?: 'live-gemini-3.8-flash' | 'deterministic-fallback';
 }
 
 interface RouterDecision {
@@ -48,7 +48,7 @@ async function callGeminiText(systemPrompt: string, userPrompt: string, timeoutM
   const apiKey = (process.env.GEMINI_API_KEY || '').trim();
   if (!apiKey) return null;
 
-  for (const model of ['gemini-2.5-flash', 'gemini-2.0-flash']) {
+  for (const model of ['gemini-3.8-flash', 'gemini-3.5-flash-lite', 'gemini-3.6-flash']) {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
     try {
@@ -165,7 +165,7 @@ function buildToolSteps(
   trace.push({
     agent: 'Router',
     thought: route.reasoning,
-    toolCalled: route.usedLiveLlm ? 'gemini-2.5-flash:intent_router' : 'deterministic_intent_router_v2',
+    toolCalled: route.usedLiveLlm ? 'gemini-3.8-flash:intent_router' : 'deterministic_intent_router_v2',
     toolType: 'ROUTER',
     resultSummary: isBn
       ? `রাউটিং (${route.usedLiveLlm ? 'Live Gemini' : 'Local'}): ${routedList.join(' + ')} → Manager`
@@ -343,7 +343,7 @@ export async function runLiveSixAgentStateGraph(
       : (isBn
           ? 'অফলাইন/ফলব্যাক মোডে সব এজেন্টের তথ্য মিলিয়ে চূড়ান্ত সিদ্ধান্ত তৈরি করেছি।'
           : 'Synthesized verified agent outputs using deterministic fallback.'),
-    toolCalled: usedLiveManager ? 'gemini-2.5-flash:manager_synthesizer' : 'deterministic_manager_synthesizer()',
+    toolCalled: usedLiveManager ? 'gemini-3.8-flash:manager_synthesizer' : 'deterministic_manager_synthesizer()',
     toolType: 'SYNTHESIZER',
     resultSummary: usedLiveManager
       ? (isBn ? 'Live Gemini 2.5 Flash চূড়ান্ত সুপারিশ ও অ্যাকশন কার্ড তৈরি করেছে।' : 'Live Gemini 2.5 Flash generated tailored decision & action cards.')
@@ -361,6 +361,6 @@ export async function runLiveSixAgentStateGraph(
     trace,
     generativeUi,
     totalDurationMs: trace.reduce((sum, s) => sum + s.durationMs, 0),
-    aiMode: (route.usedLiveLlm || usedLiveManager) ? 'live-gemini-2.5-flash' : 'deterministic-fallback',
+    aiMode: (route.usedLiveLlm || usedLiveManager) ? 'live-gemini-3.8-flash' : 'deterministic-fallback',
   };
 }
