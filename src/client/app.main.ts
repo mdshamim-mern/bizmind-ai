@@ -321,14 +321,21 @@ const dict = {
     }
 
     function applySessionUser(user, token, opts) {
+      const prevShopId = session ? session.shopId : null;
+      const prevRole = session ? session.role : null;
       const role = (user && user.role) ? String(user.role).toUpperCase() : 'OWNER';
       const isDemo = Boolean(user && user.isDemo);
+      const nextShopId = (user && user.shopId) || 'shop_demo_rahim';
+      if (prevShopId !== nextShopId || prevRole !== role) {
+        chatHistory = [];
+        aiUsedCount = isDemo ? 18 : 0;
+      }
       session = {
         role,
         plan: (user && user.plan) || 'FREE',
         isDemo,
         name: (user && user.name) || roleLabel(role),
-        shopId: (user && user.shopId) || 'shop_demo_rahim',
+        shopId: nextShopId,
         token: token || null,
       };
       try { safeStorageSet('bizmind_session', JSON.stringify(session)); } catch (_e) {}
@@ -764,7 +771,10 @@ const dict = {
       document.querySelectorAll('.demo-login-btn').forEach((b) => b.addEventListener('click', () => loginAsDemo(b.getAttribute('data-demo-role'))));
       document.getElementById('logoutBtn').addEventListener('click', () => {
         session = null;
+        chatHistory = [];
+        aiUsedCount = 18;
         try { window.localStorage.removeItem('bizmind_session'); window.localStorage.removeItem('bizmind_active_tab'); } catch (_e) {}
+        renderAiChat();
         setWorkspace('landing');
       });
       // Restore saved session on page reload so user stays inside dashboard
