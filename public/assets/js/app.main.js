@@ -25,7 +25,7 @@ const dict = {
         heroBadge: 'LangGraph.js ৬-এজেন্ট · pgvector RAG · Digital Twin',
         heroTitle: 'মুদি দোকানের এআই পার্টনার: আয় বাড়ায়, স্টকআউট ও অপচয় কমায়',
         heroDesc: 'লাইভ ৬-এজেন্ট ট্রেস, SQL বনাম pgvector RAG পৃথকীকরণ, সাপ্লায়ার PO স্যান্ডবক্স অনুমোদন, আবহাওয়া-যুক্ত Digital Twin সিমুলেটর এবং ৯০ দিনের ব্যাকটেস্ট প্রমাণ।',
-        heroStartBtn: 'ডেমো রোল বেছে লগইন করুন →',
+        heroStartBtn: 'লগইন / শুরু করুন →',
         heroQuickOwner: '⚡ সরাসরি মালিক ড্যাশবোর্ড দেখুন',
         btBadge: '● ৯০ দিনের ব্যাকটেস্ট প্রমাণ',
         btDemoTag: 'সিন্থেটিক ডেমো ডেটা',
@@ -108,7 +108,7 @@ const dict = {
         heroBadge: 'LangGraph.js 6-Agent · pgvector RAG · Digital Twin',
         heroTitle: 'Your Shop AI Partner: Revenue Up, Stockouts & Waste Down',
         heroDesc: 'Live 6-Agent Trace, strict SQL vs pgvector RAG separation, Human-in-the-Loop Supplier PO Sandbox, Open-Meteo Digital Twin Simulator, and 90-day Backtest Proof.',
-        heroStartBtn: 'Choose Demo Role →',
+        heroStartBtn: 'Sign In / Get Started →',
         heroQuickOwner: '⚡ Launch Owner Dashboard',
         btBadge: '● 90-Day Backtest Proof',
         btDemoTag: 'Synthetic Demo Data',
@@ -787,8 +787,10 @@ const dict = {
         liveServerLatencyMs = null;
         aiUsedCount = 18;
         try { window.localStorage.removeItem('bizmind_session'); window.localStorage.removeItem('bizmind_active_tab'); } catch (_e) {}
-        renderAiChat();
+        const chatBox = document.getElementById('chatThreadBox');
+        if (chatBox) chatBox.innerHTML = '';
         setWorkspace('landing');
+        renderAll();
       });
       // Restore saved session on page reload so user stays inside dashboard
       setTimeout(() => {
