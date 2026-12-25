@@ -770,8 +770,15 @@ const dict = {
       document.getElementById('backFrom404Btn').addEventListener('click', () => session ? setWorkspace(session.role === 'SUPER_ADMIN' ? 'admin' : 'shop') : setWorkspace('landing'));
 
       const openLogin = () => {
-        const lf = document.getElementById('realLoginForm');
-        if (lf && typeof lf.reset === 'function') lf.reset();
+        ['realLoginForm', 'realSignupForm', 'staffPinForm'].forEach((id) => {
+          const f = document.getElementById(id);
+          if (f && typeof f.reset === 'function') f.reset();
+        });
+        ['authLoginPass', 'authSignPass'].forEach((id) => {
+          const inp = document.getElementById(id);
+          if (inp) inp.type = 'password';
+        });
+        document.querySelectorAll('.pass-toggle-btn').forEach((b) => { b.textContent = '👁️'; });
         const fb = document.getElementById('authFeedbackBox');
         if (fb) fb.classList.add('hidden');
         document.getElementById('loginModal').classList.remove('hidden');
