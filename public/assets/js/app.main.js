@@ -2,7 +2,7 @@ const dict = {
       bn: {
         brandName: 'বিজমাইন্ড এআই',
         searchTrigger: 'খুঁজুন...',
-        btnDemoLogin: 'ডেমো লগইন',
+        btnDemoLogin: 'লগইন',
         btnLogout: 'লগআউট',
         btnBackToHome: 'হোম পেজে যান',
         btnTest404: '🛡️ /dashboard/profit টেস্ট (৪০৪)',
@@ -85,7 +85,7 @@ const dict = {
       en: {
         brandName: 'BizMind AI',
         searchTrigger: 'Search...',
-        btnDemoLogin: 'Demo Login',
+        btnDemoLogin: 'Login',
         btnLogout: 'Logout',
         btnBackToHome: 'Back to Home',
         btnTest404: '🛡️ Test /dashboard/profit (404)',
@@ -306,6 +306,7 @@ const dict = {
       activeShopTab = tab;
       document.querySelectorAll('.shop-tab').forEach((el) => el.classList.toggle('hidden', el.id !== 'tab-' + tab));
       renderNavigation();
+      safeStorageSet('bizmind_active_tab', tab);
       if (tab === 'overview') renderBacktestChart();
       if (tab === 'twin') renderDigitalTwin();
       if (tab === 'part2' && typeof renderPart2UI === 'function') renderPart2UI();
@@ -313,7 +314,7 @@ const dict = {
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
 
-    function applySessionUser(user, token) {
+    function applySessionUser(user, token, opts) {
       const role = (user && user.role) ? String(user.role).toUpperCase() : 'OWNER';
       const isDemo = Boolean(user && user.isDemo);
       session = {
@@ -324,6 +325,7 @@ const dict = {
         shopId: (user && user.shopId) || 'shop_demo_rahim',
         token: token || null,
       };
+      try { safeStorageSet('bizmind_session', JSON.stringify(session)); } catch (_e) {}
       document.getElementById('loginModal')?.classList.add('hidden');
       const demoBanner = document.getElementById('demoNoticeBanner');
       if (demoBanner) demoBanner.classList.toggle('hidden', !isDemo);
@@ -331,11 +333,14 @@ const dict = {
       if (staffCard) staffCard.classList.toggle('hidden', role !== 'OWNER');
       const emptyBanner = document.getElementById('emptyShopBanner');
       if (emptyBanner) emptyBanner.classList.toggle('hidden', isDemo || (user && user.hasExistingData !== false));
-      activeShopTab = (ROLE_TABS[role] && ROLE_TABS[role][0]) || 'overview';
+      const savedTab = opts && opts.restoreTab;
+      activeShopTab = (savedTab && ROLE_TABS[role] && ROLE_TABS[role].includes(savedTab)) ? savedTab : ((ROLE_TABS[role] && ROLE_TABS[role][0]) || 'overview');
       setWorkspace('shop');
       switchShopTab(activeShopTab);
       if (window.syncV20I18n) window.syncV20I18n(lang);
-      showToast(L(`${session.name} (${roleLabel(role)}) হিসেবে লগইন সম্পন্ন!`, `Signed in as ${session.name} (${roleLabel(role)})!`));
+      if (!(opts && opts.silent)) {
+        showToast(L(`${session.name} (${roleLabel(role)}) হিসেবে লগইন সম্পন্ন!`, `Signed in as ${session.name} (${roleLabel(role)})!`));
+      }
     }
     window.applySessionUser = applySessionUser;
 
@@ -751,7 +756,24 @@ const dict = {
       document.getElementById('heroQuickOwnerBtn').addEventListener('click', () => loginAsDemo('OWNER'));
       document.getElementById('closeLoginBtn').addEventListener('click', () => document.getElementById('loginModal').classList.add('hidden'));
       document.querySelectorAll('.demo-login-btn').forEach((b) => b.addEventListener('click', () => loginAsDemo(b.getAttribute('data-demo-role'))));
-      document.getElementById('logoutBtn').addEventListener('click', () => { session = null; setWorkspace('landing'); });
+      document.getElementById('logoutBtn').addEventListener('click', () => {
+        session = null;
+        try { window.localStorage.removeItem('bizmind_session'); window.localStorage.removeItem('bizmind_active_tab'); } catch (_e) {}
+        setWorkspace('landing');
+      });
+      // Restore saved session on page reload so user stays inside dashboard
+      setTimeout(() => {
+        try {
+          const rawSess = safeStorageGet('bizmind_session', '');
+          if (rawSess && !session) {
+            const parsed = JSON.parse(rawSess);
+            if (parsed && parsed.role) {
+              const savedTab = safeStorageGet('bizmind_active_tab', '');
+              applySessionUser(parsed, parsed.token || null, { silent: true, restoreTab: savedTab });
+            }
+          }
+        } catch (_e) {}
+      }, 60);
 
 
       document.getElementById('testRouteGuardBtn').addEventListener('click', () => switchShopTab('overview'));

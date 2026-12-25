@@ -28,6 +28,19 @@
   setTimeout(checkRealHealth, 400);
 
   // 2. Auth Modal Tab Switching (Email Login / Owner Signup / Staff PIN)
+
+  // Password visibility eye toggle
+  document.querySelectorAll('.pass-toggle-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const targetId = btn.getAttribute('data-toggle-pass');
+      const inp = targetId ? document.getElementById(targetId) : null;
+      if (!inp) return;
+      const show = inp.type === 'password';
+      inp.type = show ? 'text' : 'password';
+      btn.textContent = show ? '🙈' : '👁️';
+    });
+  });
+
   const tabBtns = document.querySelectorAll('.auth-tab-btn');
   const forms = {
     email: document.getElementById('realLoginForm'),

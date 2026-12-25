@@ -405,7 +405,8 @@ app.post('/api/v1/public-ai/chat', async (req, res) => {
   }
 
   const g = runSixAgentStateGraph(msg, lang);
-  const apiKey = process.env.GEMINI_API_KEY;
+  const apiKey = (process.env.GEMINI_API_KEY || '').trim().replace(/^["']|["']$/g, '');
+  let lastGeminiError: string | undefined;
   if (apiKey) {
     const sys = lang === 'bn'
       ? 'You are BizMind AI, a practical retail co-pilot for Bangladeshi shopkeepers. Answer ONLY the specific question asked in crisp, natural Bengali (2-5 bullet points max). Use Google Search for live market prices or outside questions. Never reveal profit/margin if role is CASHIER.'
@@ -415,7 +416,12 @@ app.post('/api/v1/public-ai/chat', async (req, res) => {
       ...history.map((h: any) => ({ role: h.role === 'user' ? 'user' : 'model', parts: [{ text: String(h.text || '') }] })),
       { role: 'user', parts: [{ text: `${msg}\n\n[Role: ${role}] [Shop Context: ${JSON.stringify(req.body?.shopContext || {})}]` }] },
     ];
-    for (const att of [{ model: 'gemini-2.5-flash', useSearch: true }, { model: 'gemini-2.5-flash', useSearch: false }, { model: 'gemini-2.0-flash', useSearch: false }]) {
+    for (const att of [
+      { model: 'gemini-2.5-flash', useSearch: true },
+      { model: 'gemini-2.5-flash', useSearch: false },
+      { model: 'gemini-2.5-flash-lite', useSearch: false },
+      { model: 'gemini-2.0-flash', useSearch: false },
+    ]) {
       try {
         const body: any = { systemInstruction: { parts: [{ text: sys }] }, contents };
         if (att.useSearch) body.tools = [{ googleSearch: {} }];
@@ -430,11 +436,22 @@ app.post('/api/v1/public-ai/chat', async (req, res) => {
             res.json({ answer: liveAnswer, trace: g.trace, generativeUi: g.generativeUi, provider: att.useSearch ? `${att.model} + Google Search` : att.model, latencyMs: Date.now() - started });
             return;
           }
+          lastGeminiError = `${att.model}: empty response`;
+        } else {
+          let errMsg = '';
+          try {
+            const errJson: any = await resp.json();
+            errMsg = errJson?.error?.message || errJson?.error?.status || '';
+          } catch {}
+          lastGeminiError = `${att.model} HTTP ${resp.status}: ${String(errMsg).slice(0, 140)}`;
         }
-      } catch (err) {
+      } catch (err: any) {
+        lastGeminiError = `${att.model} network error: ${String(err?.message || err).slice(0, 100)}`;
         reportErrorToSentry(err, 'gemini-chat');
       }
     }
+  } else {
+    lastGeminiError = 'GEMINI_API_KEY env var is empty on server';
   }
 
   res.json({
@@ -442,6 +459,7 @@ app.post('/api/v1/public-ai/chat', async (req, res) => {
     trace: g.trace,
     generativeUi: g.generativeUi,
     provider: 'BizMind Focused Analyzer',
+    geminiDiagnostics: lastGeminiError,
     latencyMs: Date.now() - started,
   });
 });
