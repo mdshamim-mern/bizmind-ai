@@ -41,8 +41,10 @@ import {
   verifyEmailToken,
   getRawUserById,
   hydratePersistedUser,
+  hydratePersistedInvite,
+  getInvitePreview,
 } from './modules/security/hardened-auth-and-tenant.service';
-import { isNeonConfigured, persistUserToNeon, findUserInNeonByEmail } from './modules/security/neon-user-store';
+import { isNeonConfigured, persistUserToNeon, findUserInNeonByEmail, persistInviteToNeon, findInviteInNeon, markInviteUsedInNeon } from './modules/security/neon-user-store';
 
 const app = express();
 const STARTED_AT = Date.now();
@@ -206,18 +208,38 @@ app.post('/api/v1/auth/logout-all', (req: AuthedRequest, res) => {
   res.json({ ok: true, revokedSessions: revoked });
 });
 
-app.post('/api/v1/staff/invite', requireRoles(['OWNER']), (req: AuthedRequest, res) => {
+app.post('/api/v1/staff/invite', requireRoles(['OWNER']), async (req: AuthedRequest, res) => {
   const out = createStaffInvite(
     { userId: req.session!.userId, shopId: req.session!.shopId, role: req.session!.role },
     String(req.body?.email || ''),
     String(req.body?.role || 'CASHIER').toUpperCase() as any
   );
+  if (out.ok) {
+    await persistInviteToNeon(out.invite);
+  }
   res.status(out.ok ? 201 : out.status).json(out);
 });
 
-app.post('/api/v1/staff/accept-invite', (req, res) => {
-  const out = acceptStaffInvite(String(req.body?.token || ''), String(req.body?.name || ''), String(req.body?.password || ''), req.body?.pin);
+app.get('/api/v1/staff/invite/:token', async (req, res) => {
+  const tok = String(req.params.token || '').trim();
+  const dbInv = await findInviteInNeon(tok);
+  if (dbInv) hydratePersistedInvite(dbInv);
+  const out = getInvitePreview(tok);
+  res.status(out.ok ? 200 : out.status).json(out);
+});
+
+app.post('/api/v1/staff/accept-invite', async (req, res) => {
+  const tok = String(req.body?.token || '').trim();
+  const dbInv = await findInviteInNeon(tok);
+  if (dbInv) hydratePersistedInvite(dbInv);
+
+  const out = acceptStaffInvite(tok, String(req.body?.name || ''), String(req.body?.password || ''), req.body?.pin);
   if (!out.ok) { res.status(out.status).json({ error: out.error }); return; }
+
+  const rawStaff = getRawUserById(out.user.id);
+  if (rawStaff) await persistUserToNeon(rawStaff);
+  await markInviteUsedInNeon(tok);
+
   const token = signSessionToken({ userId: out.user.id, shopId: out.user.shopId, role: out.user.role, plan: out.user.plan, isDemo: out.user.isDemo }, 7200);
   setAuthCookies(res, token, out.session.refreshToken);
   res.status(201).json({ token, user: out.user });

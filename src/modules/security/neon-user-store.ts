@@ -128,3 +128,78 @@ export async function findUserInNeonByEmail(
     return null;
   }
 }
+
+let invitesTableReady = false;
+
+async function ensureInvitesTable(prisma: any): Promise<void> {
+  if (invitesTableReady) return;
+  await prisma.$executeRawUnsafe(`
+    CREATE TABLE IF NOT EXISTS bizmind_staff_invites (
+      token TEXT PRIMARY KEY,
+      shop_id TEXT NOT NULL,
+      email TEXT NOT NULL,
+      role TEXT NOT NULL,
+      invited_by TEXT NOT NULL,
+      expires_at BIGINT NOT NULL,
+      used BOOLEAN NOT NULL DEFAULT FALSE
+    );
+  `);
+  invitesTableReady = true;
+}
+
+export async function persistInviteToNeon(inv: {
+  token: string; shopId: string; email: string; role: string; invitedBy: string; expiresAt: number; used: boolean;
+}): Promise<boolean> {
+  const prisma = await getPrismaClient();
+  if (!prisma) return false;
+  try {
+    await ensureInvitesTable(prisma);
+    await prisma.$executeRawUnsafe(
+      `INSERT INTO bizmind_staff_invites (token, shop_id, email, role, invited_by, expires_at, used)
+       VALUES ($1,$2,$3,$4,$5,$6,$7)
+       ON CONFLICT (token) DO UPDATE SET used = EXCLUDED.used`,
+      inv.token, inv.shopId, inv.email.toLowerCase(), inv.role, inv.invitedBy, inv.expiresAt, Boolean(inv.used)
+    );
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export async function findInviteInNeon(token: string): Promise<{
+  token: string; shopId: string; email: string; role: 'MANAGER' | 'CASHIER' | 'STOCK_KEEPER'; invitedBy: string; expiresAt: number; used: boolean;
+} | null> {
+  const t = String(token || '').trim();
+  if (!t) return null;
+  const prisma = await getPrismaClient();
+  if (!prisma) return null;
+  try {
+    await ensureInvitesTable(prisma);
+    const rows: any[] = await prisma.$queryRawUnsafe(
+      `SELECT token, shop_id, email, role, invited_by, expires_at, used FROM bizmind_staff_invites WHERE token = $1 LIMIT 1`,
+      t
+    );
+    const r = rows?.[0];
+    if (!r) return null;
+    return {
+      token: String(r.token),
+      shopId: String(r.shop_id),
+      email: String(r.email).toLowerCase(),
+      role: String(r.role) as 'MANAGER' | 'CASHIER' | 'STOCK_KEEPER',
+      invitedBy: String(r.invited_by),
+      expiresAt: Number(r.expires_at),
+      used: Boolean(r.used),
+    };
+  } catch {
+    return null;
+  }
+}
+
+export async function markInviteUsedInNeon(token: string): Promise<void> {
+  const prisma = await getPrismaClient();
+  if (!prisma) return;
+  try {
+    await ensureInvitesTable(prisma);
+    await prisma.$executeRawUnsafe(`UPDATE bizmind_staff_invites SET used = TRUE WHERE token = $1`, token);
+  } catch {}
+}

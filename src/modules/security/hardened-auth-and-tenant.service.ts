@@ -715,3 +715,17 @@ export function hydratePersistedUser(user: UserAccount, shopName?: string): void
     });
   }
 }
+
+export function hydratePersistedInvite(inv: StaffInvite): void {
+  if (!invites.has(inv.token)) {
+    invites.set(inv.token, inv);
+  }
+}
+
+export function getInvitePreview(token: string): { ok: true; email: string; role: Exclude<StaffRole, 'OWNER'>; shopId: string } | { ok: false; status: number; error: string } {
+  const inv = invites.get(token);
+  if (!inv || inv.used || inv.expiresAt < Date.now()) {
+    return { ok: false, status: 404, error: 'আমন্ত্রণ লিংক অবৈধ বা মেয়াদ শেষ / Invalid or expired invite link.' };
+  }
+  return { ok: true, email: inv.email, role: inv.role, shopId: inv.shopId };
+}
