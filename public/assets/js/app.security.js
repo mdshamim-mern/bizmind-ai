@@ -159,6 +159,9 @@
         const sum7 = fc.predictions.reduce((s, p) => s + p.weatherFestivalQty, 0);
         return `<div class="p-2 mt-1.5 rounded-lg bg-emerald-500/10 border border-emerald-500/30"><b>${fc.sku}</b> · ৭ দিনের পূর্বাভাস: <b>${sum7} ইউনিট</b> · WAPE: ${fc.metrics.bizmindForecastWapePct}% (বেসলাইন ${fc.metrics.naiveBaselineWapePct}%) · নিরাপত্তা মজুত: ${fc.metrics.recommendedSafetyStock}</div>`;
       }).join('');
+      if (typeof window.ingestRealCsvForShop === 'function') {
+        window.ingestRealCsvForShop(document.getElementById('csvForecastInput')?.value || '', d);
+      }
     }catch(_e){ if(out) out.textContent = '⚠️ সার্ভার সংযোগ প্রয়োজন।'; }
   });
 
