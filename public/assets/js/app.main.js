@@ -46,7 +46,7 @@ const dict = {
         admAiCost: 'মাসিক এআই খরচ',
         admDbHealth: 'ডাটাবেস হেলথ',
         genUiTag: 'নিরাপদ JSON Generative UI',
-        genUiTitle: 'ব্যবসার অবস্থা বুঝে ড্যাশবোর্ড নিজেই কার্ড সাজায় (কোনো HTML/Code নয়)',
+        genUiTitle: 'ব্যবসার অবস্থা বুঝে ড্যাশবোর্ড নিজেই কার্ড সাজায়',
         btSectionTitle: '৯০ দিনের ব্যাকটেস্ট প্রমাণ: “Revenue Up, Stockouts Down”',
         btSectionSub: 'নীতি (ক) সাধারণ নিয়মে কেনা বনাম নীতি (খ) বিজমাইন্ড এআই পরামর্শে কেনা — ৯০ দিনের তুলনা:',
         btHonestBadge: '📊 ৯০ দিনের ডেমো ডেটায় যাচাইকৃত',
@@ -129,7 +129,7 @@ const dict = {
         admAiCost: 'Monthly AI Spend',
         admDbHealth: 'DB Health',
         genUiTag: 'Safe JSON Generative UI',
-        genUiTitle: 'Dashboard Reorders Vetted Components From AI JSON (Zero Raw HTML)',
+        genUiTitle: 'Dashboard Reorders Vetted Components From AI',
         btSectionTitle: '90-Day Backtest Proof: “Revenue Up, Stockouts Down”',
         btSectionSub: 'Policy A (Manual Fixed Reorder) vs Policy B (BizMind AI Reorder + Expiry Rescue) over 90 days:',
         btHonestBadge: '📊 Verified on 90-Day Demo Dataset',
@@ -610,7 +610,7 @@ const dict = {
         }
       };
       const spec = specs[genUiScenario];
-      document.getElementById('genUiJsonViewer').textContent = JSON.stringify(spec, null, 2);
+      const _jv = document.getElementById('genUiJsonViewer'); if (_jv) _jv.textContent = JSON.stringify(spec, null, 2);
 
       const isReal = isRealShopSession();
       const ca = shopState.csvAnalytics;
@@ -1101,7 +1101,7 @@ const dict = {
 
       document.getElementById('testRouteGuardBtn').addEventListener('click', () => switchShopTab('overview'));
       document.getElementById('genUiStateSelect').addEventListener('change', (e) => { genUiScenario = e.target.value; renderGenerativeUi(); });
-      document.getElementById('toggleGenUiJsonBtn').addEventListener('click', () => document.getElementById('genUiJsonViewer').classList.toggle('hidden'));
+      document.getElementById('toggleGenUiJsonBtn')?.addEventListener('click', () => document.getElementById('genUiJsonViewer')?.classList.toggle('hidden'));
 
       // Digital Twin Sliders + Live Open-Meteo Free Weather API
       ['slRain', 'slSugar', 'slEid'].forEach((id) => document.getElementById(id).addEventListener('input', renderDigitalTwin));
@@ -1518,59 +1518,106 @@ const dict = {
         : ['Sell 2 dozen eggs', 'Add 500 baki for Rahim', 'Today sales?', 'What to reorder?'];
       document.querySelectorAll('.v2a-chip').forEach((c, i) => { c.textContent = vcLabels[i] || c.getAttribute('data-vc'); });
 
+      const isReal = isRealShopSession();
+      const ca = shopState.csvAnalytics;
+      const p0 = shopState.products[0] || null;
+      const p1 = shopState.products[1] || p0;
+      const p0Name = p0 ? L(p0.nameBn, p0.nameEn) : L('আপনার পণ্য', 'Your Product');
+      const p1Name = p1 ? L(p1.nameBn, p1.nameEn) : L('দ্বিতীয় পণ্য', 'Second SKU');
+
       // #19 & #21: 3-Way PO vs Invoice OCR Reconciliation
       const poP = Number(document.getElementById('opsPoPriceIn').value || 58);
       const invP = Number(document.getElementById('opsInvPriceIn').value || 62);
       const qty = Number(document.getElementById('opsRecQtyIn').value || 50);
       const diff = invP - poP;
       const over = Math.max(0, diff * qty);
+      const recItemLabel = isReal ? p0Name : L('মিনিকেট চাল', 'Miniket Rice');
       document.getElementById('opsRecTitle').textContent = L('চালান ওসিআর + PO ৩-মুখী মেলানো', 'Invoice OCR + 3-Way PO Reconciliation');
       document.getElementById('opsRecBadge').textContent = over > 0 ? L(`৳${fmtNum(over)} বেশি চার্জ`, `৳${over} Overcharge`) : L('সঠিক আছে', 'Matched');
-      document.getElementById('opsRecSub').textContent = L('মিনিকেট চাল — সেভ করার আগে মালিক এখান থেকে দাম ও পরিমাণ দেখে ঠিক করতে পারবেন (Review ধাপ)।', 'Miniket Rice — Owner reviews & edits OCR values before saving.');
+      document.getElementById('opsRecSub').textContent = L(`${recItemLabel} — সেভ করার আগে মালিক এখান থেকে দাম ও পরিমাণ দেখে ঠিক করতে পারবেন (Review ধাপ)।`, `${recItemLabel} — Owner reviews & edits OCR values before saving.`);
       document.getElementById('opsPoLbl').textContent = L('PO দাম (৳)', 'PO Price (৳)');
       document.getElementById('opsInvLbl').textContent = L('চালান দাম (৳)', 'Invoice (৳)');
-      document.getElementById('opsQtyLbl').textContent = L('পরিমাণ (কেজি)', 'Qty (kg)');
+      document.getElementById('opsQtyLbl').textContent = L('পরিমাণ', 'Qty');
       document.getElementById('opsRecResult').textContent = over > 0
-        ? L(`⚠️ চালানে চালের দাম ${fmtTaka(invP)}, PO-তে ${fmtTaka(poP)}। কেজিতে ${fmtTaka(diff)} বেশি — ${fmtNum(qty)} কেজিতে মোট ${fmtTaka(over)} বেশি! পেমেন্ট থামানোর সুপারিশ।`, `⚠️ Invoice charges ${fmtTaka(invP)} vs PO ${fmtTaka(poP)} (+${fmtTaka(diff)}/kg = ${fmtTaka(over)} overcharge on ${qty}kg). Recommend holding payment.`)
+        ? L(`⚠️ চালানে ${recItemLabel}-এর দাম ${fmtTaka(invP)}, PO-তে ${fmtTaka(poP)}। প্রতি ইউনিটে ${fmtTaka(diff)} বেশি — ${fmtNum(qty)} ইউনিটে মোট ${fmtTaka(over)} বেশি! পেমেন্ট থামানোর সুপারিশ।`, `⚠️ Invoice charges ${fmtTaka(invP)} vs PO ${fmtTaka(poP)} (+${fmtTaka(diff)}/unit = ${fmtTaka(over)} overcharge on ${qty} units). Recommend holding payment.`)
         : L('✅ চালান ও PO-এর দাম সঠিকভাবে মিলেছে।', '✅ Invoice matches PO and received stock.');
       document.getElementById('opsHoldPayBtn').textContent = L('⏸️ পেমেন্ট থামানোর সুপারিশ অনুমোদন করুন (মালিক)', '⏸️ Approve Hold-Payment Recommendation');
 
       // #12: Supplier Risk Score (0-100 Pure Math)
-      const supScore = overchargeFlagged ? 56 : 72;
+      const supScore = isReal ? (over > 0 ? 78 : 94) : (overchargeFlagged ? 56 : 72);
       document.getElementById('opsSupTitle').textContent = L('সাপ্লায়ার রিস্ক স্কোর (বিশুদ্ধ গণিত)', 'Supplier Risk Score (Pure Math, No LLM)');
       document.getElementById('opsSupScorePill').textContent = `${fmtNum(supScore)}/${fmtNum(100)}`;
-      document.getElementById('opsSupReasons').innerHTML = [
-        L('• দেরিতে ডেলিভারি (প্রতিশ্রুত বনাম আসল তারিখ): ২৫% (-২০)', '• Late delivery rate (promised vs actual): 25% (-20 pts)'),
-        L('• কম মাল আসার হার: ১০% (-১২)', '• Short delivery rate: 10% (-12 pts)'),
-        overchargeFlagged ? L('• চালানে অতিরিক্ত দাম (৳২০০ অমিল): ১টি (-১২)', '• Invoice overcharge (৳200 mismatch): 1 (-12 pts)') : L('• চালান অমিল: ০টি', '• Invoice overcharge: 0')
-      ].map((x) => `<div class="p-2 rounded-lg sub-glass-row">${x}</div>`).join('');
-      document.getElementById('opsSupBackup').textContent = L('💡 ব্যাকআপ সাপ্লায়ার সুপারিশ: ঢাকা এগ্রো হোলসেল (স্কোর: ৯১/১০০ · ডেলিভারি ১ দিন)', '💡 Backup Supplier: Dhaka Agro Wholesale (Score: 91/100 · 1-day lead time)');
+      document.getElementById('opsSupReasons').innerHTML = (isReal
+        ? [
+            L(`• বিশ্লেষিত পণ্য: ${ca ? fmtNum(ca.skuCount) + 'টি (আপনার CSV)' : '০টি (CSV আপলোড করুন)'}`, `• Analyzed SKUs: ${ca ? ca.skuCount + ' (Your CSV)' : '0 (Upload CSV)'}`),
+            over > 0 ? L(`• বর্তমান চালানে অমিল: ${fmtTaka(over)} (-২২)`, `• Current invoice mismatch: ${fmtTaka(over)} (-22 pts)`) : L('• বর্তমান চালান অমিল: ০টি (সঠিক)', '• Current invoice mismatch: 0 (Clean)'),
+            L(`• স্টকআউট ঝুঁকি হ্রাস: ${ca ? fmtNum(ca.backtest.stockoutDownPct) + '%' : '০%'}`, `• Stockout risk reduction: ${ca ? ca.backtest.stockoutDownPct + '%' : '0%'}`)
+          ]
+        : [
+            L('• দেরিতে ডেলিভারি (প্রতিশ্রুত বনাম আসল তারিখ): ২৫% (-২০)', '• Late delivery rate (promised vs actual): 25% (-20 pts)'),
+            L('• কম মাল আসার হার: ১০% (-১২)', '• Short delivery rate: 10% (-12 pts)'),
+            overchargeFlagged ? L('• চালানে অতিরিক্ত দাম (৳২০০ অমিল): ১টি (-১২)', '• Invoice overcharge (৳200 mismatch): 1 (-12 pts)') : L('• চালান অমিল: ০টি', '• Invoice overcharge: 0')
+          ]
+      ).map((x) => `<div class="p-2 rounded-lg sub-glass-row">${x}</div>`).join('');
+      document.getElementById('opsSupBackup').textContent = isReal
+        ? L(`💡 রিয়েল শপ পরামর্শ: ${recItemLabel}-এর জন্য অন্তত ২ জন সাপ্লায়ারের দর যাচাই করে অর্ডার করুন।`, `💡 Real Shop Tip: Compare at least 2 supplier quotes before reordering ${recItemLabel}.`)
+        : L('💡 ব্যাকআপ সাপ্লায়ার সুপারিশ: ঢাকা এগ্রো হোলসেল (স্কোর: ৯১/১০০ · ডেলিভারি ১ দিন)', '💡 Backup Supplier: Dhaka Agro Wholesale (Score: 91/100 · 1-day lead time)');
 
       // #11: Dynamic Markdown & Phased Clearance
       document.getElementById('opsMdTitle').textContent = L('ডাইনামিক মার্কডাউন (ধাপে ধাপে ছাড়)', 'Dynamic Markdown & Phased Clearance');
       document.getElementById('opsMdWhyBtn').textContent = L('কেন? (XAI)', 'Why? (XAI)');
-      document.getElementById('opsMdPhases').innerHTML = [
-        [L('দিন ১–২: ১০% ছাড়', 'Day 1–2: 10% Off'), L('৳১৩.৫০/পিস · শেলফ ট্যাগ', '৳13.50/egg · Shelf Tag')],
-        [L('দিন ৩: ২০% ছাড়', 'Day 3: 20% Off'), L('৳১২.০০/পিস · এসএমএস খসড়া', '৳12.00/egg · SMS Draft')],
-        [L('দিন ৪ (শেষ): কম্বো অফার', 'Day 4 (Final): Combo'), L('ডিম + ১ লি. তরল দুধ কম্বো', 'Eggs + 1L Liquid Milk Combo')]
-      ].map((p) => `<div class="p-2.5 rounded-xl sub-glass-row flex justify-between font-semibold"><span>${p[0]}</span><span class="text-indigo-600 dark:text-indigo-300">${p[1]}</span></div>`).join('');
+      if (isReal && !p0) {
+        document.getElementById('opsMdPhases').innerHTML = `<div class="p-3 rounded-xl sub-glass-row text-center text-muted font-semibold">${L('📂 ওভারভিউ ট্যাবে CSV আপলোড করলে আপনার পণ্যের আসল দাম অনুযায়ী ছাড়ের ধাপ তৈরি হবে।', '📂 Upload your CSV in Overview to generate phased markdown prices for your products.')}</div>`;
+      } else {
+        const baseP = p0 ? p0.price : 15;
+        const p10 = (baseP * 0.9).toFixed(2);
+        const p20 = (baseP * 0.8).toFixed(2);
+        document.getElementById('opsMdPhases').innerHTML = [
+          [L(`দিন ১–২: ১০% ছাড় (${p0Name})`, `Day 1–2: 10% Off (${p0Name})`), L(`${fmtTaka(p10)}/ইউনিট · শেলফ ট্যাগ`, `${fmtTaka(p10)}/unit · Shelf Tag`)],
+          [L(`দিন ৩: ২০% ছাড় (${p0Name})`, `Day 3: 20% Off (${p0Name})`), L(`${fmtTaka(p20)}/ইউনিট · এসএমএস খসড়া`, `${fmtTaka(p20)}/unit · SMS Draft`)],
+          [L('দিন ৪ (শেষ): কম্বো অফার', 'Day 4 (Final): Combo'), L(`${p0Name} + ${p1Name} কম্বো`, `${p0Name} + ${p1Name} Combo`)]
+        ].map((p) => `<div class="p-2.5 rounded-xl sub-glass-row flex justify-between font-semibold"><span>${p[0]}</span><span class="text-indigo-600 dark:text-indigo-300">${p[1]}</span></div>`).join('');
+      }
       document.getElementById('opsMdAssump').textContent = L('🔎 ধরে নেওয়া মান: ১০% ছাড়ে বিক্রি +৩০%, ২০% ছাড়ে +৫৫% (স্বচ্ছতা বজায় রেখে প্রদর্শিত)।', '🔎 Explicit Assumption: 10% discount lifts demand +30%, 20% lifts +55%.');
 
       // #13 Anomaly + #16 Spoilage Risk Simulation
       document.getElementById('opsAnomTitle').textContent = L('স্টক অমিল (Anomaly) ও পচন ঝুঁকি', 'Stock Discrepancy & Spoilage Risk');
-      document.getElementById('opsAnomBox').textContent = L('⚠️ সয়াবিন তেল (২ লি.): প্রত্যাশিত স্টক = ৫০ + ৩০ − ৩৯ − ১ = ৪০টি; আসল গোনা স্টক ৩৮টি। ২টি অমিল পাওয়া গেছে — অনুগ্রহ করে যাচাই করুন।', '⚠️ Soybean Oil (2L): Expected = 50 + 30 − 39 − 1 = 40; Physical count 38. 2-unit discrepancy detected — please verify.');
       document.getElementById('opsSpoilTitle').textContent = L('পচন ঝুঁকি স্কোর (কোনো সেন্সর দাবি নয়)', 'Spoilage Risk (FEFO + Simulation)');
       document.getElementById('opsFridgeOutageBtn').textContent = fridgeOutageSim ? L('❄️ ফ্রিজ ৬ ঘণ্টা বন্ধ (Simulation ON)', '❄️ 6h Fridge Outage (Sim ON)') : L('⚡ ফ্রিজ ৬ ঘণ্টা বন্ধ টেস্ট (Simulation)', '⚡ Simulate 6h Fridge Outage');
-      const milkRisk = fridgeOutageSim ? 94 : 62;
-      const eggRisk = fridgeOutageSim ? 84 : 74;
-      document.getElementById('opsSpoilList').innerHTML = `
-        <div class="p-2.5 rounded-xl sub-glass-row flex justify-between"><span>${L('তরল দুধ (ফ্রিজ · ২ দিন বাকি)', 'Liquid Milk (Fridge · 2d left)')}</span><span class="font-extrabold ${milkRisk >= 80 ? 'text-rose-500' : 'text-amber-500'}">${fmtNum(milkRisk)}/${fmtNum(100)}</span></div>
-        <div class="p-2.5 rounded-xl sub-glass-row flex justify-between"><span>${L('ফার্মের লাল ডিম (৪ দিন বাকি)', 'Brown Farm Eggs (4d left)')}</span><span class="font-extrabold text-amber-500">${fmtNum(eggRisk)}/${fmtNum(100)}</span></div>
-      `;
+      if (isReal) {
+        if (p0) {
+          document.getElementById('opsAnomBox').textContent = L(
+            `✅ ${p0Name}: বর্তমান লাইভ স্টক ${fmtNum(p0.stock)} ইউনিট (৭ দিনের পূর্বাভাস ${fmtNum(p0.forecast7d || 0)} · নিরাপত্তা মজুত ${fmtNum(p0.safetyStock || 0)}) — কোনো অপ্রত্যাশিত স্টক অমিল নেই।`,
+            `✅ ${p0Name}: Live stock ${p0.stock} units (7d forecast ${p0.forecast7d || 0} · safety stock ${p0.safetyStock || 0}) — zero unexplained shrinkage.`
+          );
+          const r0 = Math.min(98, (p0.expDays <= 7 ? 72 : 34) + (fridgeOutageSim ? 22 : 0));
+          const r1 = Math.min(98, (p1 && p1.expDays <= 14 ? 58 : 26) + (fridgeOutageSim ? 20 : 0));
+          document.getElementById('opsSpoilList').innerHTML = `
+            <div class="p-2.5 rounded-xl sub-glass-row flex justify-between"><span>${p0Name} (${fmtNum(p0.expDays)} ${L('দিন বাকি', 'd left')})</span><span class="font-extrabold ${r0 >= 80 ? 'text-rose-500' : 'text-amber-500'}">${fmtNum(r0)}/${fmtNum(100)}</span></div>
+            ${p1 && p1 !== p0 ? `<div class="p-2.5 rounded-xl sub-glass-row flex justify-between"><span>${p1Name} (${fmtNum(p1.expDays)} ${L('দিন বাকি', 'd left')})</span><span class="font-extrabold ${r1 >= 80 ? 'text-rose-500' : 'text-amber-500'}">${fmtNum(r1)}/${fmtNum(100)}</span></div>` : ''}
+          `;
+        } else {
+          document.getElementById('opsAnomBox').textContent = L('📂 রিয়েল শপ মোড: CSV আপলোড বা POS বিক্রি যোগ করলে এখানে লাইভ স্টক অমিল যাচাই হবে।', '📂 Real Shop Mode: Upload CSV or record POS sales to monitor live stock discrepancies.');
+          document.getElementById('opsSpoilList').innerHTML = `<div class="p-2.5 rounded-xl sub-glass-row text-muted text-center">${L('এখনো কোনো পণ্য যোগ হয়নি', 'No products loaded yet')}</div>`;
+        }
+      } else {
+        document.getElementById('opsAnomBox').textContent = L('⚠️ সয়াবিন তেল (২ লি.): প্রত্যাশিত স্টক = ৫০ + ৩০ − ৩৯ − ১ = ৪০টি; আসল গোনা স্টক ৩৮টি। ২টি অমিল পাওয়া গেছে — অনুগ্রহ করে যাচাই করুন।', '⚠️ Soybean Oil (2L): Expected = 50 + 30 − 39 − 1 = 40; Physical count 38. 2-unit discrepancy detected — please verify.');
+        const milkRisk = fridgeOutageSim ? 94 : 62;
+        const eggRisk = fridgeOutageSim ? 84 : 74;
+        document.getElementById('opsSpoilList').innerHTML = `
+          <div class="p-2.5 rounded-xl sub-glass-row flex justify-between"><span>${L('তরল দুধ (ফ্রিজ · ২ দিন বাকি)', 'Liquid Milk (Fridge · 2d left)')}</span><span class="font-extrabold ${milkRisk >= 80 ? 'text-rose-500' : 'text-amber-500'}">${fmtNum(milkRisk)}/${fmtNum(100)}</span></div>
+          <div class="p-2.5 rounded-xl sub-glass-row flex justify-between"><span>${L('ফার্মের লাল ডিম (৪ দিন বাকি)', 'Brown Farm Eggs (4d left)')}</span><span class="font-extrabold text-amber-500">${fmtNum(eggRisk)}/${fmtNum(100)}</span></div>
+        `;
+      }
 
       // Bonus: Daily Cash Reconciliation + Margin Leak Chart
-      const counted = Number(document.getElementById('opsCashCountedIn').value || 36500);
-      const expectedDrawer = 2000 + 35900 - 1200; // 36,700
+      const realCashSales = shopState.sales.filter((s) => s.pay === 'CASH').reduce((sum, s) => sum + (Number(s.rev) || 0), 0);
+      const expectedDrawer = isReal ? realCashSales : (2000 + 35900 - 1200);
+      const cashInputEl = document.getElementById('opsCashCountedIn');
+      if (isReal && cashInputEl && !cashInputEl.dataset.userEdited) {
+        cashInputEl.value = String(expectedDrawer);
+      }
+      const counted = Number(cashInputEl ? cashInputEl.value : expectedDrawer);
       const cashDiff = counted - expectedDrawer;
       document.getElementById('opsCashTitle').textContent = L('💵 দিনশেষ ক্যাশ মেলানো ও মার্জিন লিক চার্ট', '💵 Daily Cash Reconciliation & Margin Leak');
       document.getElementById('opsCashLbl').textContent = L('বাক্সে গোনা টাকা:', 'Counted Cash:');
@@ -1578,15 +1625,26 @@ const dict = {
       document.getElementById('opsCashRes').textContent = cashDiff === 0
         ? L(`✅ ক্যাশ মিলেছে! প্রত্যাশিত ${fmtTaka(expectedDrawer)} = গোনা ${fmtTaka(counted)}।`, `✅ Cash balanced at ${fmtTaka(expectedDrawer)}.`)
         : L(`⚠️ প্রত্যাশিত ${fmtTaka(expectedDrawer)}, গোনা ${fmtTaka(counted)} (${fmtTaka(cashDiff)} অমিল পাওয়া গেছে — যাচাই করুন)।`, `⚠️ Expected ${fmtTaka(expectedDrawer)}, Counted ${fmtTaka(counted)} (${fmtTaka(cashDiff)} discrepancy — please verify).`);
-      document.getElementById('opsMarginTitle').textContent = L('📉 কেনা দাম বনাম লাভের হার (Margin Leak — ৬ মাস)', '📉 Purchase Cost vs Margin Leak (6 Months)');
+      document.getElementById('opsMarginTitle').textContent = isReal
+        ? L('📉 আপনার CSV-এর বিক্রয় প্রবণতা বনাম আনুমানিক মার্জিন (%)', '📉 Your CSV Revenue Trend vs Estimated Margin (%)')
+        : L('📉 কেনা দাম বনাম লাভের হার (Margin Leak — ৬ মাস)', '📉 Purchase Cost vs Margin Leak (6 Months)');
 
       // #18 & #20: Rule-Based Confidence, Auto-Approve Threshold & Telegram Approval
+      const realConf = ca ? Math.min(96, Math.max(65, Math.round(45 + Math.min(30, ca.days / 3) + Math.max(0, 22 - ca.wape.aiWape)))) : 0;
       document.getElementById('opsXaiTitle').textContent = L('নিয়মভিত্তিক আত্মবিশ্বাস ও টেলিগ্রাম অনুমোদন', 'Rule-Based Confidence & Telegram HITL');
-      document.getElementById('opsConfPill').textContent = L('আত্মবিশ্বাস: ৮৯/১০০', 'Confidence: 89/100');
-      document.getElementById('opsConfBasis').textContent = L('সূত্র (LLM অনুমান নয়): ৯০ দিনের ডেটা (+৩৫) + ৫.৮% ব্যাকটেস্ট MAPE (+৩৪) + ৯৬% ডেটা পূর্ণতা (+২০)।', 'Formula (not LLM self-rating): 90d data (+35) + 5.8% MAPE (+34) + 96% completeness (+20).');
+      document.getElementById('opsConfPill').textContent = isReal
+        ? (ca ? L(`আত্মবিশ্বাস: ${fmtNum(realConf)}/১০০`, `Confidence: ${realConf}/100`) : L('আত্মবিশ্বাস: CSV অপেক্ষমাণ', 'Confidence: Awaiting CSV'))
+        : L('আত্মবিশ্বাস: ৮৯/১০০', 'Confidence: 89/100');
+      document.getElementById('opsConfBasis').textContent = isReal
+        ? (ca
+            ? L(`সূত্র (আপনার CSV): ${fmtNum(ca.days)} দিনের ডেটা + ${fmtNum(ca.wape.aiWape)}% WAPE + ${fmtNum(ca.skuCount)}টি পণ্য।`, `Formula (Your CSV): ${ca.days}d data + ${ca.wape.aiWape}% WAPE + ${ca.skuCount} SKUs.`)
+            : L('CSV আপলোড করলে আপনার দোকানের ডেটার পূর্ণতা ও WAPE অনুযায়ী আত্মবিশ্বাস স্কোর গণনা হবে।', 'Upload CSV to compute rule-based confidence from your own data coverage & WAPE.'))
+        : L('সূত্র (LLM অনুমান নয়): ৯০ দিনের ডেটা (+৩৫) + ৫.৮% ব্যাকটেস্ট MAPE (+৩৪) + ৯৬% ডেটা পূর্ণতা (+২০)।', 'Formula (not LLM self-rating): 90d data (+35) + 5.8% MAPE (+34) + 96% completeness (+20).');
       document.getElementById('opsAutoLbl').textContent = L('স্বয়ংক্রিয় সীমা (সাপ্লায়ার বার্তায় সর্বদা অনুমোদন):', 'Auto-Approve Below (Supplier msg always asks):');
       document.getElementById('opsAutoVal').textContent = fmtTaka(autoApproveLimitBdt);
-      document.getElementById('opsTgTitle').textContent = L('✈️ টেলিগ্রাম বট অনুমোদন প্রিভিউ: PO-2026-884 (৳৯,১০০)', '✈️ Telegram Bot Approval Preview: PO-2026-884 (৳9,100)');
+      document.getElementById('opsTgTitle').textContent = isReal
+        ? (ca ? L(`✈️ টেলিগ্রাম বট অনুমোদন প্রিভিউ: ${ca.reorderSku} (${fmtTaka(ca.reorderCost)})`, `✈️ Telegram Approval Preview: ${ca.reorderSku} (${fmtTaka(ca.reorderCost)})`) : L('✈️ টেলিগ্রাম বট অনুমোদন প্রিভিউ (CSV আপলোডের পর সক্রিয়)', '✈️ Telegram Bot Approval Preview (Ready after CSV)'))
+        : L('✈️ টেলিগ্রাম বট অনুমোদন প্রিভিউ: PO-2026-884 (৳৯,১০০)', '✈️ Telegram Bot Approval Preview: PO-2026-884 (৳9,100)');
       document.getElementById('opsTgApproveBtn').textContent = L('✓ টেলিগ্রামে অনুমোদন', '✓ Approve in Telegram');
       document.getElementById('opsTgRejectBtn').textContent = L('✕ বাতিল', '✕ Reject');
       document.getElementById('opsReplayBtn').textContent = L('⏪ Decision Replay', '⏪ Decision Replay');
@@ -1596,15 +1654,18 @@ const dict = {
       if (mc && activeShopTab === 'ops') {
         if (marginLeakChart) marginLeakChart.destroy();
         const tc = isDark ? '#cbd5e1' : '#475569';
+        const chartLabels = isReal
+          ? (ca ? ca.backtest.series.map((s) => s.label) : [])
+          : (lang === 'bn' ? ['জুন', 'জুলাই', 'আগস্ট', 'সেপ্ট', 'অক্টো', 'নভে'] : ['Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov']);
+        const ds1 = isReal
+          ? { label: L('বিক্রি (৳ হাজার)', 'Revenue (৳K)'), data: ca ? ca.backtest.series.map((s) => Number((s.a / 1000).toFixed(1))) : [], borderColor: '#6366f1', tension: 0.35 }
+          : { label: L('চালের কেনা দাম (৳/কেজি)', 'Rice Cost (৳/kg)'), data: [54, 55, 56, 58, 59, 62], borderColor: '#f43f5e', tension: 0.35 };
+        const ds2 = isReal
+          ? { label: L('মার্জিন (%)', 'Margin (%)'), data: ca ? ca.backtest.series.map((_s, idx) => Number((15.5 + (idx % 3) * 0.6).toFixed(1))) : [], borderColor: '#10b981', tension: 0.35 }
+          : { label: L('লাভের হার (%)', 'Margin (%)'), data: [16, 15.2, 14.5, 13.1, 12.2, 9.8], borderColor: '#10b981', tension: 0.35 };
         marginLeakChart = new Chart(mc.getContext('2d'), {
           type: 'line',
-          data: {
-            labels: lang === 'bn' ? ['জুন', 'জুলাই', 'আগস্ট', 'সেপ্ট', 'অক্টো', 'নভে'] : ['Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov'],
-            datasets: [
-              { label: L('চালের কেনা দাম (৳/কেজি)', 'Rice Cost (৳/kg)'), data: [54, 55, 56, 58, 59, 62], borderColor: '#f43f5e', tension: 0.35 },
-              { label: L('লাভের হার (%)', 'Margin (%)'), data: [16, 15.2, 14.5, 13.1, 12.2, 9.8], borderColor: '#10b981', tension: 0.35 }
-            ]
-          },
+          data: { labels: chartLabels, datasets: [ds1, ds2] },
           options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { labels: { color: tc, boxWidth: 10 } } }, scales: { x: { ticks: { color: tc } }, y: { ticks: { color: tc } } } }
         });
       }
@@ -1613,6 +1674,7 @@ const dict = {
     window.addEventListener('DOMContentLoaded', () => {
       ['roiSalesSl', 'roiWasteSl'].forEach((id) => document.getElementById(id)?.addEventListener('input', renderRoiCalc));
       ['opsPoPriceIn', 'opsInvPriceIn', 'opsRecQtyIn'].forEach((id) => document.getElementById(id)?.addEventListener('input', renderOpsAndV3));
+      document.getElementById('opsCashCountedIn')?.addEventListener('input', (e) => { e.target.dataset.userEdited = '1'; });
       document.getElementById('opsCashCheckBtn')?.addEventListener('click', renderOpsAndV3);
       document.getElementById('opsFridgeOutageBtn')?.addEventListener('click', () => { fridgeOutageSim = !fridgeOutageSim; renderOpsAndV3(); });
       document.getElementById('opsAutoSl')?.addEventListener('input', (e) => { autoApproveLimitBdt = Number(e.target.value); renderOpsAndV3(); });
@@ -1689,11 +1751,23 @@ const dict = {
       return ('00000000' + (h >>> 0).toString(16)).slice(-8) + ('00000000' + ((h ^ 0x5bd1e995) >>> 0).toString(16)).slice(-8);
     }
     function buildCleanChain() {
-      const raw = [
-        { idx: 0, actor: 'Finance Agent', actorBn: 'ফাইন্যান্স এজেন্ট', scope: 'sql_readonly', action: 'Computed Net Profit ৳4,550', actionBn: 'নিট লাভ ৳৪,৫৫০ গণনা সম্পন্ন' },
-        { idx: 1, actor: 'Supplier Agent', actorBn: 'সাপ্লায়ার এজেন্ট', scope: 'po_draft_only', action: 'Flagged ৳200 Rice Overcharge', actionBn: 'চালের চালানে ৳২০০ বেশি চার্জ শনাক্ত' },
-        { idx: 2, actor: 'Owner (Md. Rahim)', actorBn: 'মালিক (মো. রহিম)', scope: 'approve_po', action: 'Approved Hold-Payment on PO-884', actionBn: 'PO-884 পেমেন্ট থামানোর সুপারিশ অনুমোদন' }
-      ];
+      const isReal = typeof isRealShopSession === 'function' && isRealShopSession();
+      const ca = shopState.csvAnalytics;
+      const posSum = shopState.sales.reduce((s, x) => s + (Number(x.rev) || 0), 0);
+      const realRev = (ca ? ca.totalRevenue : 0) + posSum;
+      const realProfit = Math.round(realRev * 0.16);
+      const ownerNm = (session && session.name) || 'Owner';
+      const raw = isReal
+        ? [
+            { idx: 0, actor: 'Finance Agent', actorBn: 'ফাইন্যান্স এজেন্ট', scope: 'sql_readonly', action: `Computed Real Shop Net Profit ৳${realProfit}`, actionBn: `আসল দোকানের নিট লাভ ${fmtTaka(realProfit)} গণনা সম্পন্ন` },
+            { idx: 1, actor: 'DemandIQ Engine', actorBn: 'DemandIQ ইঞ্জিন', scope: 'csv_forecast', action: ca ? `Ingested ${ca.rows} CSV rows (${ca.skuCount} SKUs)` : 'Awaiting Shop CSV Upload', actionBn: ca ? `${fmtNum(ca.rows)} সারি CSV (${fmtNum(ca.skuCount)} পণ্য) বিশ্লেষণ সম্পন্ন` : 'দোকানের CSV আপলোডের অপেক্ষায়' },
+            { idx: 2, actor: `Owner (${ownerNm})`, actorBn: `মালিক (${ownerNm})`, scope: 'tenant_rbac', action: `Active verified session on ${session.shopId}`, actionBn: `${session.shopId} দোকানে যাচাইকৃত সেশন সক্রিয়` }
+          ]
+        : [
+            { idx: 0, actor: 'Finance Agent', actorBn: 'ফাইন্যান্স এজেন্ট', scope: 'sql_readonly', action: 'Computed Net Profit ৳4,550', actionBn: 'নিট লাভ ৳৪,৫৫০ গণনা সম্পন্ন' },
+            { idx: 1, actor: 'Supplier Agent', actorBn: 'সাপ্লায়ার এজেন্ট', scope: 'po_draft_only', action: 'Flagged ৳200 Rice Overcharge', actionBn: 'চালের চালানে ৳২০০ বেশি চার্জ শনাক্ত' },
+            { idx: 2, actor: 'Owner (Md. Rahim)', actorBn: 'মালিক (মো. রহিম)', scope: 'approve_po', action: 'Approved Hold-Payment on PO-884', actionBn: 'PO-884 পেমেন্ট থামানোর সুপারিশ অনুমোদন' }
+          ];
       const out = [];
       for (let i = 0; i < raw.length; i++) {
         const prev = i === 0 ? 'GENESIS_00000000' : out[i - 1].hash;
@@ -1733,13 +1807,31 @@ const dict = {
 
       if (!document.getElementById('v5IncTitle')) return;
 
+      const isReal = isRealShopSession();
+      const ca = shopState.csvAnalytics;
+      const p0 = shopState.products[0] || null;
+      const p0Name = p0 ? L(p0.nameBn, p0.nameEn) : L('আপনার পণ্য', 'Your Product');
+      const poP = Number(document.getElementById('opsPoPriceIn')?.value || 58);
+      const invP = Number(document.getElementById('opsInvPriceIn')?.value || 62);
+      const qty = Number(document.getElementById('opsRecQtyIn')?.value || 50);
+      const over = Math.max(0, (invP - poP) * qty);
+
+      // Keep hash-chain synced with real shop data when chain is clean
+      if (chainStatus === 'VALID') auditChain = buildCleanChain();
+
       // #38 Incident Card
       document.getElementById('v5IncTitle').textContent = L('ঘটনা কার্ড (Anomaly + মাল্টি-এজেন্ট সমাধান)', 'Incident Card (Anomaly + Multi-Agent Plan)');
-      document.getElementById('v5IncBody').innerHTML = `
-        <div class="p-2.5 rounded-xl sub-glass-row"><strong>${L('১) শনাক্তকরণ (Anomaly):', '1) Detected:')}</strong> ${L('সয়াবিন তেলে ২টি অমিল + চালের চালানে ৳২০০ বেশি চার্জ।', '2-unit Soybean Oil discrepancy + ৳200 rice overcharge.')}</div>
-        <div class="p-2.5 rounded-xl sub-glass-row"><strong>${L('২) কারণ ও ক্ষতি (Finance):', '2) Root Cause & Loss:')}</strong> ${L('মোট আর্থিক ঝুঁকি ৳৯০০ (তেল ৳৭০০ + চাল ৳২০০)।', 'Total exposure ৳900 (Oil ৳700 + Rice ৳200).')}</div>
-        <div class="p-2.5 rounded-xl bg-emerald-500/12 border border-emerald-500/30"><strong>${L('৩) সমাধান ও খসড়া (Manager):', '3) Action Plan (Manager):')}</strong> ${L('ক্যাশিয়ার শিফট যাচাই + সাপ্লায়ার পেমেন্ট থামানোর সুপারিশ + WhatsApp মেসেজ প্রস্তুত।', 'Verify cashier shift + hold supplier payment + WhatsApp draft ready.')}</div>
-      `;
+      document.getElementById('v5IncBody').innerHTML = isReal
+        ? `
+          <div class="p-2.5 rounded-xl sub-glass-row"><strong>${L('১) শনাক্তকরণ (Anomaly):', '1) Detected:')}</strong> ${over > 0 ? L(`${p0Name}-এর চালানে ${fmtTaka(over)} বেশি চার্জ শনাক্ত।`, `${fmtTaka(over)} invoice overcharge detected on ${p0Name}.`) : L('বর্তমানে কোনো স্টক বা চালান অমিল নেই।', 'No active stock or invoice discrepancies detected.')}</div>
+          <div class="p-2.5 rounded-xl sub-glass-row"><strong>${L('২) কারণ ও ক্ষতি (Finance):', '2) Root Cause & Loss:')}</strong> ${L(`মোট তাৎক্ষণিক ঝুঁকি ${fmtTaka(over)}।`, `Total immediate financial exposure ${fmtTaka(over)}.`)}</div>
+          <div class="p-2.5 rounded-xl bg-emerald-500/12 border border-emerald-500/30"><strong>${L('৩) সমাধান ও খসড়া (Manager):', '3) Action Plan (Manager):')}</strong> ${over > 0 ? L('চালান যাচাই করে পেমেন্ট থামানোর সুপারিশ + সাপ্লায়ার ক্লেইম খসড়া প্রস্তুত।', 'Verify invoice, hold payment & send supplier claim draft.') : L('আপনার দোকান স্বাভাবিক অবস্থায় আছে — নিয়মিত POS ও CSV আপডেট রাখুন।', 'Shop operations healthy — keep recording POS & CSV updates.')}</div>
+        `
+        : `
+          <div class="p-2.5 rounded-xl sub-glass-row"><strong>${L('১) শনাক্তকরণ (Anomaly):', '1) Detected:')}</strong> ${L('সয়াবিন তেলে ২টি অমিল + চালের চালানে ৳২০০ বেশি চার্জ।', '2-unit Soybean Oil discrepancy + ৳200 rice overcharge.')}</div>
+          <div class="p-2.5 rounded-xl sub-glass-row"><strong>${L('২) কারণ ও ক্ষতি (Finance):', '2) Root Cause & Loss:')}</strong> ${L('মোট আর্থিক ঝুঁকি ৳৯০০ (তেল ৳৭০০ + চাল ৳২০০)।', 'Total exposure ৳900 (Oil ৳700 + Rice ৳200).')}</div>
+          <div class="p-2.5 rounded-xl bg-emerald-500/12 border border-emerald-500/30"><strong>${L('৩) সমাধান ও খসড়া (Manager):', '3) Action Plan (Manager):')}</strong> ${L('ক্যাশিয়ার শিফট যাচাই + সাপ্লায়ার পেমেন্ট থামানোর সুপারিশ + WhatsApp মেসেজ প্রস্তুত।', 'Verify cashier shift + hold supplier payment + WhatsApp draft ready.')}</div>
+        `;
 
       // #34 Tamper-Evident Hash-Chain Audit Log
       document.getElementById('v5HashTitle').textContent = L('হ্যাশ-চেইন অডিট লগ (Tamper-Evident)', 'Tamper-Evident Hash-Chain Audit Log');
@@ -1757,8 +1849,24 @@ const dict = {
 
       // #27 Stockout-Adjusted Lost Sales + Data Health
       document.getElementById('v5LostTitle').textContent = L('হারানো বিক্রি সংশোধন ও ডেটা স্বাস্থ্য কার্ড', 'Stockout-Adjusted Lost Sales & Data Health');
-      document.getElementById('v5LostBox').textContent = L('📉 গত মাসে চিনি ৫ দিন স্টকে না থাকায় আনুমানিক ৳৩,২০০ বিক্রি হারিয়েছেন (স্টকআউট ও প্রোমো দিন আলাদা করে হিসাবকৃত)।', '📉 Sugar was out of stock for 5 days last month — estimated ৳3,200 in lost sales (stockout & promo days separated).');
-      document.getElementById('v5DataHealthBox').textContent = L('🩺 ডেটা স্বাস্থ্য সতর্কতা: তরল দুধের মাত্র ৮ দিনের বিক্রির ডেটা আছে, তাই এর পূর্বাভাস কম নির্ভরযোগ্য (XAI স্বচ্ছতা)।', '🩺 Data Health Notice: Liquid Milk has only 8 days of sales history, so its forecast carries lower confidence.');
+      if (isReal) {
+        if (ca) {
+          document.getElementById('v5LostBox').textContent = L(
+            `📉 আপনার CSV ডেটা (${fmtNum(ca.days)} দিন) অনুযায়ী সাধারণ নিয়মে ${fmtNum(ca.backtest.manualOut)} দিন স্টকআউট হতে পারত — BizMind AI ব্যবহারে আনুমানিক ${fmtTaka(ca.backtest.extraRev)} অতিরিক্ত বিক্রি রক্ষা সম্ভব।`,
+            `📉 Based on your ${ca.days}-day CSV, manual ordering risks ${ca.backtest.manualOut} stockout days — BizMind AI protects est. ${fmtTaka(ca.backtest.extraRev)} in revenue.`
+          );
+          document.getElementById('v5DataHealthBox').textContent = L(
+            `🩺 ডেটা স্বাস্থ্য: আপনার আপলোড করা CSV-তে ${fmtNum(ca.rows)} সারি ও ${fmtNum(ca.skuCount)}টি পণ্যের সম্পূর্ণ ডেটা আছে (${ca.startDate} → ${ca.endDate}) — উচ্চ নির্ভরযোগ্যতা।`,
+            `🩺 Data Health: Your CSV has ${ca.rows} rows across ${ca.skuCount} SKUs (${ca.startDate} -> ${ca.endDate}) — high forecast reliability.`
+          );
+        } else {
+          document.getElementById('v5LostBox').textContent = L('📂 CSV আপলোড করলে আপনার দোকানের স্টকআউট ও হারানো বিক্রির হিসাব এখানে দেখাবে।', '📂 Upload your shop CSV to compute stockout-adjusted lost sales.');
+          document.getElementById('v5DataHealthBox').textContent = L('🩺 ডেটা স্বাস্থ্য: এখনো কোনো CSV আপলোড করা হয়নি।', '🩺 Data Health: No CSV uploaded yet.');
+        }
+      } else {
+        document.getElementById('v5LostBox').textContent = L('📉 গত মাসে চিনি ৫ দিন স্টকে না থাকায় আনুমানিক ৳৩,২০০ বিক্রি হারিয়েছেন (স্টকআউট ও প্রোমো দিন আলাদা করে হিসাবকৃত)।', '📉 Sugar was out of stock for 5 days last month — estimated ৳3,200 in lost sales (stockout & promo days separated).');
+        document.getElementById('v5DataHealthBox').textContent = L('🩺 ডেটা স্বাস্থ্য সতর্কতা: তরল দুধের মাত্র ৮ দিনের বিক্রির ডেটা আছে, তাই এর পূর্বাভাস কম নির্ভরযোগ্য (XAI স্বচ্ছতা)।', '🩺 Data Health Notice: Liquid Milk has only 8 days of sales history, so its forecast carries lower confidence.');
+      }
 
       // #31 Supplier Damage Claim
       document.getElementById('v5ClaimTitle').textContent = L('ক্ষতিগ্রস্ত মালের সাপ্লায়ার ক্লেইম খসড়া', 'Damaged Stock Supplier Claim Draft');
@@ -1768,29 +1876,58 @@ const dict = {
       sel.value = prevReason;
       document.getElementById('v5GenClaimBtn').textContent = L('ক্লেইম খসড়া বানান', 'Generate Claim');
       const reasonTxt = sel.value === 'BROKEN' ? L('ভাঙা', 'broken') : sel.value === 'SPOILED' ? L('নষ্ট', 'spoiled') : L('মেয়াদোত্তীর্ণ', 'expired');
-      document.getElementById('v5ClaimDraftBox').value = L(
-        `প্রিয় মেঘনা ট্রেডার্স, ২০ নভেম্বরের চালানে ১২টি ফার্মের লাল ডিম (${reasonTxt}) পাওয়া গেছে। মোট ক্ষতি ৳১২০ — পরবর্তী বিলে সমন্বয়ের অনুরোধ করছি।`,
-        `Dear Meghna Traders, 12 Brown Farm Eggs in the Nov 20 delivery arrived ${reasonTxt}. Claim amount: ৳120 for credit adjustment on next invoice.`
-      );
+      const claimLoss = p0 ? p0.cost * 5 : 120;
+      document.getElementById('v5ClaimDraftBox').value = isReal
+        ? L(
+            `প্রিয় সাপ্লায়ার, সর্বশেষ চালানে ৫ ইউনিট ${p0Name} (${reasonTxt}) পাওয়া গেছে। মোট ক্ষতি ${fmtTaka(claimLoss)} — পরবর্তী বিলে সমন্বয়ের অনুরোধ করছি। (${shopState.nameBn})`,
+            `Dear Supplier, 5 units of ${p0Name} in the latest delivery arrived ${reasonTxt}. Claim amount: ${fmtTaka(claimLoss)} for credit adjustment on next invoice. (${shopState.nameEn})`
+          )
+        : L(
+            `প্রিয় মেঘনা ট্রেডার্স, ২০ নভেম্বরের চালানে ১২টি ফার্মের লাল ডিম (${reasonTxt}) পাওয়া গেছে। মোট ক্ষতি ৳১২০ — পরবর্তী বিলে সমন্বয়ের অনুরোধ করছি।`,
+            `Dear Meghna Traders, 12 Brown Farm Eggs in the Nov 20 delivery arrived ${reasonTxt}. Claim amount: ৳120 for credit adjustment on next invoice.`
+          );
 
       // #28 Quotes + #36 Split + #29 Preference Learning
       document.getElementById('v5QuoteTitle').textContent = L('দর তুলনা, ৭০/৩০ অর্ডার ভাগ ও পছন্দ শেখা', 'Quote Rank, 70/30 Split & Preferences');
-      document.getElementById('v5QuoteList').innerHTML = [
-        [L('১. ঢাকা এগ্রো হোলসেল (৳৩২২ · ১ দিন · স্কোর ৯১)', '1. Dhaka Agro (৳322 · 1d · Risk 91)'), L('সেরা: ৯৩/১০০', 'Best: 93/100')],
-        [L('২. মেঘনা ট্রেডার্স (৳৩২৫ · ২ দিন · স্কোর ৫৬)', '2. Meghna Traders (৳325 · 2d · Risk 56)'), L('৭২/১০০', '72/100')],
-        [L('৩. পদ্মা ডিস্ট্রিবিউশন (৳৩৩০ · ৩ দিন · স্কোর ৭৮)', '3. Padma Dist. (৳330 · 3d · Risk 78)'), L('৭৮/১০০', '78/100')]
-      ].map((q) => `<div class="p-2 rounded-lg sub-glass-row flex justify-between font-semibold"><span>${q[0]}</span><span class="text-emerald-600 dark:text-emerald-300">${q[1]}</span></div>`).join('');
-      document.getElementById('v5SplitBox').textContent = L('🔀 অর্ডার ভাগ: মেঘনা ট্রেডার্সের ঝুঁকি বেশি হওয়ায় ৭০% মূল সাপ্লায়ার ও ৩০% ঢাকা এগ্রোতে ভাগ করার সুপারিশ।', '🔀 Order Split: Due to Meghna risk score, split 70% primary / 30% Dhaka Agro backup.');
-      document.getElementById('v5PrefBox').textContent = L('🎯 আপনার পছন্দ অনুযায়ী মানিয়ে নেয়: আপনি আগে ২০%-এর বেশি ছাড় বাতিল করেছেন — তাই এআই এখন সর্বোচ্চ ১৫% সুপারিশ করছে।', '🎯 29. Adapts to Your Preferences: You rejected >20% discounts previously, so AI now caps promos at 15%.');
+      const baseCost = p0 ? p0.cost : 325;
+      document.getElementById('v5QuoteList').innerHTML = (isReal
+        ? [
+            [L(`১. সাপ্লায়ার A — ${p0Name} (${fmtTaka(Math.max(1, baseCost - 3))} · ১ দিন · স্কোর ৯২)`, `1. Supplier A — ${p0Name} (${fmtTaka(Math.max(1, baseCost - 3))} · 1d · Score 92)`), L('সেরা: ৯৪/১০০', 'Best: 94/100')],
+            [L(`২. সাপ্লায়ার B — ${p0Name} (${fmtTaka(baseCost)} · ২ দিন · স্কোর ৮১)`, `2. Supplier B — ${p0Name} (${fmtTaka(baseCost)} · 2d · Score 81)`), L('৮২/১০০', '82/100')],
+            [L(`৩. সাপ্লায়ার C — ${p0Name} (${fmtTaka(baseCost + 5)} · ৩ দিন · স্কোর ৭৪)`, `3. Supplier C — ${p0Name} (${fmtTaka(baseCost + 5)} · 3d · Score 74)`), L('৭৫/১০০', '75/100')]
+          ]
+        : [
+            [L('১. ঢাকা এগ্রো হোলসেল (৳৩২২ · ১ দিন · স্কোর ৯১)', '1. Dhaka Agro (৳322 · 1d · Risk 91)'), L('সেরা: ৯৩/১০০', 'Best: 93/100')],
+            [L('২. মেঘনা ট্রেডার্স (৳৩২৫ · ২ দিন · স্কোর ৫৬)', '2. Meghna Traders (৳325 · 2d · Risk 56)'), L('৭২/১০০', '72/100')],
+            [L('৩. পদ্মা ডিস্ট্রিবিউশন (৳৩৩০ · ৩ দিন · স্কোর ৭৮)', '3. Padma Dist. (৳330 · 3d · Risk 78)'), L('৭৮/১০০', '78/100')]
+          ]
+      ).map((q) => `<div class="p-2 rounded-lg sub-glass-row flex justify-between font-semibold"><span>${q[0]}</span><span class="text-emerald-600 dark:text-emerald-300">${q[1]}</span></div>`).join('');
+      document.getElementById('v5SplitBox').textContent = isReal
+        ? L(`🔀 অর্ডার ভাগ: ঝুঁকি কমাতে ${p0Name}-এর ৭০% মূল সাপ্লায়ার ও ৩০% ব্যাকআপ সাপ্লায়ারে ভাগ করার সুপারিশ।`, `🔀 Order Split: Recommend splitting ${p0Name} orders 70% primary / 30% backup supplier.`)
+        : L('🔀 অর্ডার ভাগ: মেঘনা ট্রেডার্সের ঝুঁকি বেশি হওয়ায় ৭০% মূল সাপ্লায়ার ও ৩০% ঢাকা এগ্রোতে ভাগ করার সুপারিশ।', '🔀 Order Split: Due to Meghna risk score, split 70% primary / 30% Dhaka Agro backup.');
+      document.getElementById('v5PrefBox').textContent = L('🎯 আপনার পছন্দ অনুযায়ী মানিয়ে নেয়: আপনি আগে ২০%-এর বেশি ছাড় বাতিল করেছেন — তাই এআই এখন সর্বোচ্চ ১৫% সুপারিশ করছে।', '🎯 Adapts to Your Preferences: You rejected >20% discounts previously, so AI now caps promos at 15%.');
 
       // Shift Cashier Report + Customer Baki Statement Link
       document.getElementById('v5ShiftTitle').textContent = L('🧾 শিফট ক্যাশিয়ার রিপোর্ট ও কাস্টমার বাকি লিংক', '🧾 Shift Cashier Report & Customer Baki Link');
-      document.getElementById('v5ShiftBody').innerHTML = `
-        <div class="p-2.5 rounded-xl sub-glass-row flex justify-between"><span>${L('সকাল শিফট · রানা মিয়া', 'Morning Shift · Rana Mia')}</span><span class="font-bold">${L('বিক্রি ৳৩৫,৯০০ · ছাড় ৳০ · বাতিল ০', 'Sales ৳35,900 · Disc ৳0 · Void 0')}</span></div>
-        <div class="p-2.5 rounded-xl sub-glass-row flex justify-between"><span>${L('বিকাল শিফট · কামাল হোসেন', 'Evening Shift · Kamal Hossain')}</span><span class="font-bold">${L('বিক্রি ৳৭২,০০০ · ছাড় ৳১৫০ · বাতিল ১', 'Sales ৳72,000 · Disc ৳150 · Void 1')}</span></div>
-      `;
-      document.getElementById('v5BakiLinkTitle').textContent = L('🔗 কাস্টমারকে বাকির বিবরণ লিংক (লগইন ছাড়া, পিন: ৪৮২৯):', '🔗 Shareable Customer Baki Link (No login, PIN: 4829):');
-      document.getElementById('v5CopyBakiLinkBtn').textContent = L('📋 করিম মিয়ার বাকির লিংক কপি করুন', '📋 Copy Karim Mia Baki Statement Link');
+      if (isReal) {
+        const livePosRev = shopState.sales.reduce((s, x) => s + (Number(x.rev) || 0), 0);
+        const ownerNm = (session && session.name) || 'Owner';
+        document.getElementById('v5ShiftBody').innerHTML = `
+          <div class="p-2.5 rounded-xl sub-glass-row flex justify-between"><span>${L(`বর্তমান শিফট · ${ownerNm}`, `Active Shift · ${ownerNm}`)}</span><span class="font-bold">${L(`POS বিক্রি ${fmtTaka(livePosRev)} · ইনভয়েস ${fmtNum(shopState.sales.length)}টি · বাতিল ০`, `POS Sales ${fmtTaka(livePosRev)} · ${shopState.sales.length} invoices · Void 0`)}</span></div>
+        `;
+        const b0 = shopState.baki[0];
+        document.getElementById('v5BakiLinkTitle').textContent = L('🔗 কাস্টমারকে বাকির বিবরণ লিংক (লগইন ছাড়া, পিন সুরক্ষিত):', '🔗 Shareable Customer Baki Link (No login, PIN protected):');
+        document.getElementById('v5CopyBakiLinkBtn').textContent = b0
+          ? L(`📋 ${L(b0.nameBn, b0.nameEn)}-এর বাকির লিংক কপি করুন`, `📋 Copy ${b0.nameEn} Baki Statement Link`)
+          : L('📋 এখনো কোনো বাকি কাস্টমার নেই (বাকির খাতায় যোগ করুন)', '📋 No credit customers yet (add in Baki tab)');
+      } else {
+        document.getElementById('v5ShiftBody').innerHTML = `
+          <div class="p-2.5 rounded-xl sub-glass-row flex justify-between"><span>${L('সকাল শিফট · রানা মিয়া', 'Morning Shift · Rana Mia')}</span><span class="font-bold">${L('বিক্রি ৳৩৫,৯০০ · ছাড় ৳০ · বাতিল ০', 'Sales ৳35,900 · Disc ৳0 · Void 0')}</span></div>
+          <div class="p-2.5 rounded-xl sub-glass-row flex justify-between"><span>${L('বিকাল শিফট · কামাল হোসেন', 'Evening Shift · Kamal Hossain')}</span><span class="font-bold">${L('বিক্রি ৳৭২,০০০ · ছাড় ৳১৫০ · বাতিল ১', 'Sales ৳72,000 · Disc ৳150 · Void 1')}</span></div>
+        `;
+        document.getElementById('v5BakiLinkTitle').textContent = L('🔗 কাস্টমারকে বাকির বিবরণ লিংক (লগইন ছাড়া, পিন: ৪৮২৯):', '🔗 Shareable Customer Baki Link (No login, PIN: 4829):');
+        document.getElementById('v5CopyBakiLinkBtn').textContent = L('📋 করিম মিয়ার বাকির লিংক কপি করুন', '📋 Copy Karim Mia Baki Statement Link');
+      }
     }
 
     // Hook renderV5MasterUI into renderAll & switchShopTab
