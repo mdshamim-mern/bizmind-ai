@@ -904,14 +904,41 @@ const dict = {
       `;
       const approveBtn = document.getElementById('approvePoSandboxBtn');
       if (approveBtn) {
-        approveBtn.addEventListener('click', () => {
+        approveBtn.addEventListener('click', async () => {
+          const caPo = shopState.csvAnalytics;
+          const poPayload = {
+            poId: 'PO-2026-884',
+            shopName: shopState.nameEn || 'BizMind Shop',
+            supplier: isRealShopSession() ? 'Primary Supplier' : 'Meghna Traders',
+            sku: (isRealShopSession() && caPo) ? caPo.reorderSku : 'Soybean Oil (2L)',
+            quantity: (isRealShopSession() && caPo) ? caPo.reorderQty : 28,
+            totalBdt: (isRealShopSession() && caPo) ? caPo.reorderCost : 9100,
+          };
+          let modeLabel = 'n8n Webhook (Sandbox Ready)';
+          try {
+            const resp = await fetch('/api/v1/automation/n8n/trigger-po', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(poPayload)
+            });
+            const data = await resp.json();
+            if (data.mode === 'live-n8n-webhook') {
+              modeLabel = `LIVE n8n Webhook (${data.webhookHost} · HTTP ${data.httpStatus})`;
+            }
+          } catch (_e) {}
           poStatus = 'SENT';
-          shopState.timeline.unshift({ timeBn: 'এইমাত্র', timeEn: 'Just now', textBn: 'মালিক PO-2026-884 অনুমোদন করেছেন → sandbox-supplier@bizmind.ai-এ পাঠানো হয়েছে (n8n Webhook)', textEn: 'Owner approved PO-2026-884 → dispatched to sandbox-supplier@bizmind.ai (n8n Webhook)' });
+          shopState.timeline.unshift({
+            timeBn: 'এইমাত্র',
+            timeEn: 'Just now',
+            textBn: `মালিক ${poPayload.poId} (${poPayload.sku} × ${fmtNum(poPayload.quantity)}) অনুমোদন করেছেন → ${modeLabel}`,
+            textEn: `Owner approved ${poPayload.poId} (${poPayload.sku} × ${poPayload.quantity}) → ${modeLabel}`
+          });
+          saveRealShopLedger();
           renderShopContent();
-      if (typeof renderPart2UI === 'function') renderPart2UI();
-      if (typeof renderSafetyAndSwarm === 'function') renderSafetyAndSwarm();
-      if (typeof renderOpsAndV3 === 'function') renderOpsAndV3();
-          showToast(L('✅ PO অনুমোদিত ও স্যান্ডবক্স ইমেইলে পাঠানো হয়েছে!', '✅ PO Approved & dispatched to Sandbox Email!'));
+          if (typeof renderPart2UI === 'function') renderPart2UI();
+          if (typeof renderSafetyAndSwarm === 'function') renderSafetyAndSwarm();
+          if (typeof renderOpsAndV3 === 'function') renderOpsAndV3();
+          showToast(L(`✅ PO অনুমোদিত ও ট্রিগার সম্পন্ন (${modeLabel})!`, `✅ PO Approved & triggered (${modeLabel})!`));
         });
       }
       document.getElementById('previewPoEmailBtn').addEventListener('click', () => {

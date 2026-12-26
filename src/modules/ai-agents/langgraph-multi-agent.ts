@@ -32,6 +32,7 @@ export interface MultiAgentGraphOutput {
   generativeUi: GenerativeUiBlock[];
   totalDurationMs: number;
   aiMode?: 'live-gemini-3.8-flash' | 'deterministic-fallback';
+  langgraphEngine?: '@langchain/langgraph' | 'custom-stategraph-fallback';
 }
 
 interface RouterDecision {
@@ -310,57 +311,147 @@ export function runSixAgentStateGraph(message: string, lang: 'bn' | 'en' = 'bn',
  * Live Hybrid 6-Agent StateGraph:
  * Uses live Gemini 2.5 Flash for Router + Manager synthesis, grounded strictly in deterministic tool outputs.
  */
+let _langgraphAvailableCache: boolean | null = null;
+export async function checkLangGraphPackage(): Promise<boolean> {
+  if (_langgraphAvailableCache !== null) return _langgraphAvailableCache;
+  try {
+    const modName = '@langchain/langgraph';
+    const mod: any = await import(modName);
+    _langgraphAvailableCache = Boolean(mod && mod.StateGraph && mod.Annotation);
+  } catch {
+    _langgraphAvailableCache = false;
+  }
+  return _langgraphAvailableCache;
+}
+
+export function isLangGraphLoaded(): boolean {
+  return _langgraphAvailableCache === true;
+}
+
 export async function runLiveSixAgentStateGraph(
   message: string,
   lang: 'bn' | 'en' = 'bn',
   shopContext?: Record<string, any>
 ): Promise<MultiAgentGraphOutput> {
   const isBn = lang === 'bn';
+
+  const executeManagerNode = async (
+    route: any,
+    trace: AgentTraceStep[],
+    factsForManager: string[]
+  ) => {
+    const mgrStart = Date.now();
+    const managerSys =
+      'You are the Manager Agent of BizMind AI for a Bangladeshi small grocery shop. ' +
+      'Answer the shopkeeper query concisely in ' + (isBn ? 'natural Bangla (keeping exact BDT numbers and English product/metric names clear)' : 'clear concise English') + '. ' +
+      'CRITICAL RULE: Use ONLY the verified tool facts provided below for all numbers; NEVER invent financial totals. ' +
+      'Mention that any supplier PO or discount requires 1-click Owner HITL approval.';
+
+    const managerPrompt =
+      `Shopkeeper query: "${message}"\n\nVerified Deterministic Tool Outputs:\n- ${factsForManager.join('\n- ')}\n\n` +
+      'Write a direct, actionable 3-4 line response tailored specifically to the shopkeeper query.';
+
+    const liveAnswer = await callGeminiText(managerSys, managerPrompt, 5500);
+    const mgrDuration = Math.max(18, Date.now() - mgrStart);
+    const usedLiveManager = Boolean(liveAnswer);
+
+    trace.push({
+      agent: 'Manager',
+      thought: usedLiveManager
+        ? (isBn
+            ? 'লাইভ Gemini 3.8 Flash দিয়ে সব ডিটারমিনিস্টিক টুলের ফলাফল সমন্বয় করে প্রশ্নের নির্দিষ্ট উত্তর তৈরি করেছি।'
+            : 'Synthesized all deterministic tool outputs using live Gemini 3.8 Flash for this specific query.')
+        : (isBn
+            ? 'অফলাইন/ফলব্যাক মোডে সব এজেন্টের তথ্য মিলিয়ে চূড়ান্ত সিদ্ধান্ত তৈরি করেছি।'
+            : 'Synthesized verified agent outputs using deterministic fallback.'),
+      toolCalled: usedLiveManager ? 'gemini-3.8-flash:manager_synthesizer' : 'deterministic_manager_synthesizer()',
+      toolType: 'SYNTHESIZER',
+      resultSummary: usedLiveManager
+        ? (isBn ? 'Live Gemini 3.8 Flash চূড়ান্ত সুপারিশ ও অ্যাকশন কার্ড তৈরি করেছে।' : 'Live Gemini 3.8 Flash generated tailored decision & action cards.')
+        : (isBn ? 'লোকাল ফলব্যাক চূড়ান্ত সুপারিশ তৈরি করেছে।' : 'Deterministic fallback generated decision.'),
+      durationMs: mgrDuration,
+      executionMode: usedLiveManager ? 'live-llm' : 'fallback',
+    });
+
+    const fallbackAnswer = isBn
+      ? `ম্যানেজার এজেন্টের সমন্বিত বিশ্লেষণ:\n• ${factsForManager.join('\n• ')}`
+      : `Manager Agent Synthesis:\n• ${factsForManager.join('\n• ')}`;
+
+    return { answer: liveAnswer || fallbackAnswer, usedLiveManager };
+  };
+
+  // Genuine @langchain/langgraph StateGraph execution when installed
+  try {
+    const modName = '@langchain/langgraph';
+    const lg: any = await import(modName);
+    if (lg && lg.StateGraph && lg.Annotation && lg.START && lg.END) {
+      _langgraphAvailableCache = true;
+      const GraphState = lg.Annotation.Root({
+        message: lg.Annotation(),
+        isBn: lg.Annotation(),
+        route: lg.Annotation(),
+        trace: lg.Annotation(),
+        factsForManager: lg.Annotation(),
+        generativeUi: lg.Annotation(),
+        answer: lg.Annotation(),
+        usedLiveManager: lg.Annotation(),
+      });
+
+      const workflow = new lg.StateGraph(GraphState)
+        .addNode('router_agent', async (state: any) => {
+          const route = await runRouterAgent(state.message, state.isBn);
+          return { route };
+        })
+        .addNode('specialist_tool_agents', async (state: any) => {
+          const { trace, factsForManager, generativeUi } = buildToolSteps(state.route, state.isBn, shopContext);
+          return { trace, factsForManager, generativeUi };
+        })
+        .addNode('manager_synthesizer', async (state: any) => {
+          const traceCopy = [...(state.trace || [])];
+          const { answer, usedLiveManager } = await executeManagerNode(state.route, traceCopy, state.factsForManager || []);
+          return { trace: traceCopy, answer, usedLiveManager };
+        })
+        .addEdge(lg.START, 'router_agent')
+        .addEdge('router_agent', 'specialist_tool_agents')
+        .addEdge('specialist_tool_agents', 'manager_synthesizer')
+        .addEdge('manager_synthesizer', lg.END);
+
+      const compiled = workflow.compile();
+      const finalState: any = await compiled.invoke({
+        message,
+        isBn,
+        route: null,
+        trace: [],
+        factsForManager: [],
+        generativeUi: null,
+        answer: '',
+        usedLiveManager: false,
+      });
+
+      const finalTrace: AgentTraceStep[] = finalState.trace || [];
+      return {
+        answer: finalState.answer,
+        trace: finalTrace,
+        generativeUi: finalState.generativeUi,
+        totalDurationMs: finalTrace.reduce((sum, s) => sum + s.durationMs, 0),
+        aiMode: (finalState.route?.usedLiveLlm || finalState.usedLiveManager) ? 'live-gemini-3.8-flash' : 'deterministic-fallback',
+        langgraphEngine: '@langchain/langgraph',
+      };
+    }
+  } catch {
+    _langgraphAvailableCache = false;
+  }
+
+  // Fallback if @langchain/langgraph is not yet installed
   const route = await runRouterAgent(message, isBn);
   const { trace, factsForManager, generativeUi } = buildToolSteps(route, isBn, shopContext);
-
-  const mgrStart = Date.now();
-  const managerSys =
-    'You are the Manager Agent of BizMind AI for a Bangladeshi small grocery shop. ' +
-    'Answer the shopkeeper query concisely in ' + (isBn ? 'natural Bangla (keeping exact BDT numbers and English product/metric names clear)' : 'clear concise English') + '. ' +
-    'CRITICAL RULE: Use ONLY the verified tool facts provided below for all numbers; NEVER invent financial totals. ' +
-    'Mention that any supplier PO or discount requires 1-click Owner HITL approval.';
-
-  const managerPrompt =
-    `Shopkeeper query: "${message}"\n\nVerified Deterministic Tool Outputs:\n- ${factsForManager.join('\n- ')}\n\n` +
-    'Write a direct, actionable 3-4 line response tailored specifically to the shopkeeper query.';
-
-  const liveAnswer = await callGeminiText(managerSys, managerPrompt, 5500);
-  const mgrDuration = Math.max(18, Date.now() - mgrStart);
-  const usedLiveManager = Boolean(liveAnswer);
-
-  trace.push({
-    agent: 'Manager',
-    thought: usedLiveManager
-      ? (isBn
-          ? 'লাইভ Gemini 2.5 Flash দিয়ে সব ডিটারমিনিস্টিক টুলের ফলাফল সমন্বয় করে প্রশ্নের নির্দিষ্ট উত্তর তৈরি করেছি।'
-          : 'Synthesized all deterministic tool outputs using live Gemini 2.5 Flash for this specific query.')
-      : (isBn
-          ? 'অফলাইন/ফলব্যাক মোডে সব এজেন্টের তথ্য মিলিয়ে চূড়ান্ত সিদ্ধান্ত তৈরি করেছি।'
-          : 'Synthesized verified agent outputs using deterministic fallback.'),
-    toolCalled: usedLiveManager ? 'gemini-3.8-flash:manager_synthesizer' : 'deterministic_manager_synthesizer()',
-    toolType: 'SYNTHESIZER',
-    resultSummary: usedLiveManager
-      ? (isBn ? 'Live Gemini 2.5 Flash চূড়ান্ত সুপারিশ ও অ্যাকশন কার্ড তৈরি করেছে।' : 'Live Gemini 2.5 Flash generated tailored decision & action cards.')
-      : (isBn ? 'লোকাল ফলব্যাক চূড়ান্ত সুপারিশ তৈরি করেছে।' : 'Deterministic fallback generated decision.'),
-    durationMs: mgrDuration,
-    executionMode: usedLiveManager ? 'live-llm' : 'fallback',
-  });
-
-  const fallbackAnswer = isBn
-    ? `ম্যানেজার এজেন্টের সমন্বিত বিশ্লেষণ:\n• ${factsForManager.join('\n• ')}`
-    : `Manager Agent Synthesis:\n• ${factsForManager.join('\n• ')}`;
-
+  const { answer, usedLiveManager } = await executeManagerNode(route, trace, factsForManager);
   return {
-    answer: liveAnswer || fallbackAnswer,
+    answer,
     trace,
     generativeUi,
     totalDurationMs: trace.reduce((sum, s) => sum + s.durationMs, 0),
     aiMode: (route.usedLiveLlm || usedLiveManager) ? 'live-gemini-3.8-flash' : 'deterministic-fallback',
+    langgraphEngine: 'custom-stategraph-fallback',
   };
 }

@@ -3,7 +3,7 @@ import cors from 'cors';
 import path from 'path';
 import { attachSession, requireRoles, requireSuperAdmin, signSessionToken, type AuthedRequest, type UserRole } from './modules/security/rbac-route-guard';
 import { checkGuardrails, optimizeExpiryDiscount, scoreCustomerCreditRisk } from './modules/ai-agents/advanced-ai-decision.service';
-import { runSixAgentStateGraph, runLiveSixAgentStateGraph } from './modules/ai-agents/langgraph-multi-agent';
+import { runSixAgentStateGraph, runLiveSixAgentStateGraph, checkLangGraphPackage } from './modules/ai-agents/langgraph-multi-agent';
 import { run90DayBacktest } from './modules/ai-agents/backtest-90day.engine';
 import { runDigitalTwinSimulation } from './modules/ai-agents/digital-twin.service';
 import { BARCODE_CATALOG, buildWasteMarketingBundle, simulateFinSphereCreditReadiness } from './modules/ai-agents/part2-edge-vision-finsphere.service';
@@ -88,14 +88,17 @@ const DEMO_ACCOUNTS: Record<string, { userId: string; shopId: string; role: User
 };
 
 // Live /health endpoint wired to footer status badge
-app.get('/health', (_req, res) => {
+app.get('/health', async (_req, res) => {
   const audit = verifyAuditChain();
+  const hasLangGraph = await checkLangGraphPackage();
   res.json({
     status: 'ok',
     uptimeSec: Math.floor((Date.now() - STARTED_AT) / 1000),
-    version: '2.9.0',
+    version: '3.6.0',
     demoMode: process.env.DEMO_MODE !== 'false',
     aiMode: process.env.GEMINI_API_KEY ? 'live-gemini-3.8-flash' : 'focused-local-analyzer',
+    langgraphEngine: hasLangGraph ? '@langchain/langgraph' : 'custom-stategraph-fallback',
+    n8nMode: process.env.N8N_WEBHOOK_URL ? 'live-n8n-webhook' : 'webhook-ready-sandbox',
     dbMode: isNeonConfigured() ? 'neon-postgresql' : 'in-memory-sandbox',
     auditChainValid: audit.valid,
     timestamp: new Date().toISOString(),
@@ -548,6 +551,70 @@ app.post('/api/v1/voice/tts', (req, res) => {
 app.post('/api/v1/voice/stt', (req, res) => {
   const transcript = String(req.body?.transcript || '').trim();
   res.json({ ok: true, parsed: parseSpokenGroceryCommand(transcript), note: 'Server STT fallback ready for MediaRecorder audio.' });
+});
+
+// Live n8n Supplier Reorder Webhook Trigger (HITL Approved PO -> Live n8n Server or Sandbox)
+app.post('/api/v1/automation/n8n/trigger-po', async (req, res) => {
+  const poId = String(req.body?.poId || `PO-${new Date().getFullYear()}-${Math.floor(100 + Math.random() * 899)}`);
+  const supplier = String(req.body?.supplier || 'Meghna Traders');
+  const sku = String(req.body?.sku || 'Soybean Oil (2L)');
+  const quantity = Math.max(1, Number(req.body?.quantity || 28));
+  const totalBdt = Math.max(0, Number(req.body?.totalBdt || 9100));
+  const shopName = String(req.body?.shopName || 'BizMind Shop');
+  const reqWebhook = typeof req.body?.webhookUrl === 'string' && /^https:\/\//.test(req.body.webhookUrl) ? req.body.webhookUrl : '';
+  const targetUrl = process.env.N8N_WEBHOOK_URL || reqWebhook;
+
+  const payload = {
+    event: 'BIZMIND_PO_APPROVED_HITL',
+    poId,
+    shopName,
+    supplier,
+    sku,
+    quantity,
+    totalBdt,
+    approvedAt: new Date().toISOString(),
+    source: 'bizmind-ai-v36',
+  };
+
+  if (targetUrl) {
+    try {
+      const ac = new AbortController();
+      const timer = setTimeout(() => ac.abort(), 6000);
+      const r = await fetch(targetUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-bizmind-event': 'po-approved' },
+        body: JSON.stringify(payload),
+        signal: ac.signal,
+      });
+      clearTimeout(timer);
+      const txt = (await r.text()).slice(0, 240);
+      res.json({
+        ok: r.ok,
+        mode: 'live-n8n-webhook',
+        httpStatus: r.status,
+        poId,
+        webhookHost: new URL(targetUrl).host,
+        responsePreview: txt || 'OK',
+      });
+      return;
+    } catch (err: any) {
+      res.status(502).json({
+        ok: false,
+        mode: 'live-n8n-webhook-error',
+        poId,
+        error: String(err?.message || 'n8n webhook unreachable'),
+      });
+      return;
+    }
+  }
+
+  res.json({
+    ok: true,
+    mode: 'webhook-ready-sandbox',
+    poId,
+    payload,
+    note: 'Set N8N_WEBHOOK_URL in Vercel Environment Variables to fire directly to your live n8n server.',
+  });
 });
 
 app.use((err: unknown, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
