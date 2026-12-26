@@ -1,3 +1,4 @@
+import * as LangGraphPkg from '@langchain/langgraph';
 /**
  * BizMind AI — Hybrid 6-Agent StateGraph Orchestrator (TypeScript + Live Gemini 2.5 Flash)
  * Architecture: Live LLM Router -> [Deterministic Inventory, Sales, Finance, Supplier Tools] -> Live LLM Manager
@@ -314,13 +315,8 @@ export function runSixAgentStateGraph(message: string, lang: 'bn' | 'en' = 'bn',
 let _langgraphAvailableCache: boolean | null = null;
 export async function checkLangGraphPackage(): Promise<boolean> {
   if (_langgraphAvailableCache !== null) return _langgraphAvailableCache;
-  try {
-    const modName = '@langchain/langgraph';
-    const mod: any = await import(modName);
-    _langgraphAvailableCache = Boolean(mod && mod.StateGraph && mod.Annotation);
-  } catch {
-    _langgraphAvailableCache = false;
-  }
+  const lg: any = LangGraphPkg;
+  _langgraphAvailableCache = Boolean(lg && lg.StateGraph && lg.Annotation);
   return _langgraphAvailableCache;
 }
 
@@ -382,8 +378,7 @@ export async function runLiveSixAgentStateGraph(
 
   // Genuine @langchain/langgraph StateGraph execution when installed
   try {
-    const modName = '@langchain/langgraph';
-    const lg: any = await import(modName);
+    const lg: any = LangGraphPkg;
     if (lg && lg.StateGraph && lg.Annotation && lg.START && lg.END) {
       _langgraphAvailableCache = true;
       const GraphState = lg.Annotation.Root({

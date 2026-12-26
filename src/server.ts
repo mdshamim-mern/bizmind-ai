@@ -94,7 +94,7 @@ app.get('/health', async (_req, res) => {
   res.json({
     status: 'ok',
     uptimeSec: Math.floor((Date.now() - STARTED_AT) / 1000),
-    version: '3.6.0',
+    version: '3.7.0',
     demoMode: process.env.DEMO_MODE !== 'false',
     aiMode: process.env.GEMINI_API_KEY ? 'live-gemini-3.8-flash' : 'focused-local-analyzer',
     langgraphEngine: hasLangGraph ? '@langchain/langgraph' : 'custom-stategraph-fallback',
