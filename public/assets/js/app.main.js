@@ -506,14 +506,45 @@ const dict = {
 
     let lastTraceQuery = '';
     function buildSixAgentTrace(query) {
-      const qShow = query || L('ডিমের মেয়াদ, নিট লাভ ও সাপ্লায়ার অর্ডার', 'Expiring eggs, net profit & supplier PO');
+      const isReal = isRealShopSession();
+      const ca = shopState.csvAnalytics;
+      const p0 = shopState.products[0] || null;
+      const p1 = shopState.products[1] || p0;
+      const posTotal = shopState.sales.reduce((s, x) => s + (Number(x.rev) || 0), 0);
+      const totalRev = isReal ? ((ca ? ca.totalRevenue : 0) + posTotal) : posTotal;
+      const totalProfit = isReal ? Math.round(totalRev * 0.16) : (4550 + Math.round((posTotal - 107900) * 0.18));
+      const totalBaki = shopState.baki.reduce((s, b) => s + (Number(b.due) || 0), 0);
+      const qShow = query || (isReal
+        ? L(`${p0 ? p0.nameBn : 'আপনার দোকানের'} স্টক, নিট লাভ ও রি-অর্ডার বিশ্লেষণ`, `Analyze ${p0 ? p0.nameEn : 'shop'} stock, profit & reorder`)
+        : L('ডিমের মেয়াদ, নিট লাভ ও সাপ্লায়ার অর্ডার', 'Expiring eggs, net profit & supplier PO'));
+
+      const invRes = isReal
+        ? (p0
+            ? L(`${p0.nameBn}: বর্তমান স্টক ${fmtNum(p0.stock)} (${fmtNum(p0.expDays)} দিন বাকি); ${p1 && p1 !== p0 ? p1.nameBn + ': ' + fmtNum(p1.stock) + ' ইউনিট।' : ''}`, `${p0.nameEn}: ${p0.stock} in stock (${p0.expDays}d left); ${p1 && p1 !== p0 ? p1.nameEn + ': ' + p1.stock + ' units.' : ''}`)
+            : L('এখনো কোনো পণ্য লোড হয়নি — ওভারভিউ ট্যাবে CSV আপলোড করুন।', 'No products loaded yet — upload CSV in Overview.'))
+        : L('৫৫টি ডিম ৪ দিনে মেয়াদ শেষ; সয়াবিন তেল ৩৮টি (সীমার নিচে)।', '55 Eggs expire in 4d; Soybean Oil at 38 (below ROP).');
+
+      const salesRes = isReal
+        ? (ca
+            ? L(`আপনার CSV (${fmtNum(ca.days)} দিন): ${ca.topSku}-এর ৭ দিনের চাহিদা ${fmtNum(ca.top7d)} ইউনিট (WAPE ${fmtNum(ca.wape.aiWape)}%)।`, `Your CSV (${ca.days}d): ${ca.topSku} 7d demand ${ca.top7d} units (WAPE ${ca.wape.aiWape}%).`)
+            : L('CSV আপলোড বা POS বিক্রি যোগ করলে বিক্রির গতি ও ইলাস্টিসিটি গণনা হবে।', 'Upload CSV or record POS sales to compute velocity & elasticity.'))
+        : L('১৫% ছাড়ে দৈনিক বিক্রি ৮→১১, ৳৭০১ ক্যাশ উদ্ধার হবে।', '15% off lifts sales 8→11/day, recovering ৳701 cash.');
+
+      const finRes = L(`মোট বিক্রি ${fmtTaka(totalRev)} · নিট লাভ ${fmtTaka(totalProfit)} · বাকি ${fmtTaka(totalBaki)}।`, `Revenue ${fmtTaka(totalRev)} · Net Profit ${fmtTaka(totalProfit)} · Dues ${fmtTaka(totalBaki)}.`);
+
+      const supRes = isReal
+        ? (ca
+            ? L(`রি-অর্ডার সাজেশন: ${ca.reorderSku} (${fmtNum(ca.reorderQty)} ইউনিট · আনুমানিক ${fmtTaka(ca.reorderCost)})।`, `Reorder Suggestion: ${ca.reorderSku} (${ca.reorderQty} units · est. ${fmtTaka(ca.reorderCost)}).`)
+            : L('CSV আপলোড করলে অটো সাপ্লায়ার রি-অর্ডার তৈরি হবে।', 'Upload CSV to generate automated supplier reorder draft.'))
+        : L('মেঘনা ট্রেডার্স (২ দিন ডেলিভারি): ২৮টি তেলের PO খসড়া প্রস্তুত।', 'Meghna Traders (2d lead time): 28-Oil PO sandbox draft ready.');
+
       return [
         { agent: L('রাউটার এজেন্ট', 'Router Agent'), badge: L('রাউটার', 'ROUTER'), type: 'ROUTER', tool: 'intent_classifier_v2', ms: 18, thought: L(`প্রশ্ন বিশ্লেষণ: "${qShow}" — টাকার হিসাব SQL টুলে এবং নীতিমালা pgvector RAG-এ পাঠানো হচ্ছে।`, `Parsed "${qShow}" — routing financial math to SQL DB tools and policies to pgvector RAG.`), res: L('ইনভেন্টরি + সেলস + ফাইন্যান্স + সাপ্লায়ার → ম্যানেজার', 'Inventory + Sales + Finance + Supplier → Manager') },
-        { agent: L('ইনভেন্টরি এজেন্ট', 'Inventory Agent'), badge: L('SQL ডাটাবেস টুল', 'SQL DB TOOL'), type: 'SQL DB TOOL', tool: 'sql_expiring_batches(shopId)', ms: 32, thought: L('সরাসরি PostgreSQL থেকে মেয়াদোত্তীর্ণ ব্যাচ ও রি-অর্ডার সীমা পরীক্ষা করছি।', 'Querying PostgreSQL batch expiry table & ROP thresholds directly.'), res: L('৫৫টি ডিম ৪ দিনে মেয়াদ শেষ; সয়াবিন তেল ৩৮টি (সীমার নিচে)।', '55 Eggs expire in 4d; Soybean Oil at 38 (below ROP).') },
-        { agent: L('সেলস এজেন্ট', 'Sales Agent'), badge: L('অপটিমাইজার', 'OPTIMIZER'), type: 'OPTIMIZER', tool: 'price_elasticity_solver(E=-2.4)', ms: 29, thought: L('গত ৩০ দিনের বিক্রি ও প্রাইস ইলাস্টিসিটি (E=-2.4) হিসাব করছি।', 'Computing 30-day sales velocity & price elasticity (E=-2.4).'), res: L('১৫% ছাড়ে দৈনিক বিক্রি ৮→১১, ৳৭০১ ক্যাশ উদ্ধার হবে।', '15% off lifts sales 8→11/day, recovering ৳701 cash.') },
-        { agent: L('ফাইন্যান্স এজেন্ট', 'Finance Agent'), badge: L('SQL ডাটাবেস টুল', 'SQL DB TOOL'), type: 'SQL DB TOOL', tool: 'sql_ledger_pnl(shopId)', ms: 24, thought: L('টাকার হিসাব কখনোই RAG দিয়ে নয় — সরাসরি SQL লেজার থেকে মোট বিক্রি ও লাভ গণনা করছি।', 'Financial totals strictly via SQL ledger query (never RAG).'), res: L('মোট বিক্রি ৳১,০৭,৯০০ · নিট লাভ ৳৪,৫৫০ · বাকি ৳৮,২০০।', 'Revenue ৳107,900 · Net Profit ৳4,550 · Dues ৳8,200.') },
-        { agent: L('সাপ্লায়ার এজেন্ট', 'Supplier Agent'), badge: 'PGVECTOR RAG', type: 'PGVECTOR RAG', tool: 'pgvector_search("supplier_terms")', ms: 41, thought: L('pgvector RAG থেকে সাপ্লায়ারের ডেলিভারি সময় ও শর্ত খুঁজে আনছি।', 'Retrieving supplier lead-time & MOQ contract terms via pgvector RAG.'), res: L('মেঘনা ট্রেডার্স (২ দিন ডেলিভারি): ২৮টি তেলের PO খসড়া প্রস্তুত।', 'Meghna Traders (2d lead time): 28-Oil PO sandbox draft ready.') },
-        { agent: L('ম্যানেজার এজেন্ট', 'Manager Agent'), badge: L('সমন্বয়কারী', 'SYNTHESIZER'), type: 'SYNTHESIZER', tool: 'emit_decision_and_gen_ui_json()', ms: 22, thought: L('সব এজেন্টের মত মিলিয়ে চূড়ান্ত সিদ্ধান্ত ও নিরাপদ Generative UI JSON তৈরি করছি।', 'Synthesizing all agents into final plan & safe Generative UI JSON.'), res: L('সিদ্ধান্ত প্রস্তুত: লাল সতর্কতা কার্ড সবার ওপরে + PO অনুমোদন।', 'Decision ready: Critical Alert Card prioritized + PO queued.') }
+        { agent: L('ইনভেন্টরি এজেন্ট', 'Inventory Agent'), badge: L('SQL ডাটাবেস টুল', 'SQL DB TOOL'), type: 'SQL DB TOOL', tool: 'sql_expiring_batches(shopId)', ms: 32, thought: L('সরাসরি স্টোর লেজার থেকে মেয়াদ ও রি-অর্ডার সীমা পরীক্ষা করছি।', 'Querying store ledger batch expiry & ROP thresholds directly.'), res: invRes },
+        { agent: L('সেলস এজেন্ট', 'Sales Agent'), badge: L('অপটিমাইজার', 'OPTIMIZER'), type: 'OPTIMIZER', tool: 'price_elasticity_solver(E=-2.4)', ms: 29, thought: L('দোকানের বিক্রির গতি ও প্রাইস ইলাস্টিসিটি (E=-2.4) হিসাব করছি।', 'Computing shop sales velocity & price elasticity (E=-2.4).'), res: salesRes },
+        { agent: L('ফাইন্যান্স এজেন্ট', 'Finance Agent'), badge: L('SQL ডাটাবেস টুল', 'SQL DB TOOL'), type: 'SQL DB TOOL', tool: 'sql_ledger_pnl(shopId)', ms: 24, thought: L('টাকার হিসাব কখনোই RAG দিয়ে নয় — সরাসরি SQL লেজার থেকে মোট বিক্রি ও লাভ গণনা করছি।', 'Financial totals strictly via SQL ledger query (never RAG).'), res: finRes },
+        { agent: L('সাপ্লায়ার এজেন্ট', 'Supplier Agent'), badge: 'PGVECTOR RAG', type: 'PGVECTOR RAG', tool: 'pgvector_search("supplier_terms")', ms: 41, thought: L('সাপ্লায়ারের ডেলিভারি সময় ও রি-অর্ডার পরিমাণ যাচাই করছি।', 'Evaluating supplier lead-time & reorder quantity via pgvector RAG.'), res: supRes },
+        { agent: L('ম্যানেজার এজেন্ট', 'Manager Agent'), badge: L('সমন্বয়কারী', 'SYNTHESIZER'), type: 'SYNTHESIZER', tool: 'emit_decision_and_gen_ui_json()', ms: 22, thought: L('সব এজেন্টের মত মিলিয়ে চূড়ান্ত সিদ্ধান্ত তৈরি করছি।', 'Synthesizing all agents into final actionable plan.'), res: L('সিদ্ধান্ত প্রস্তুত: ড্যাশবোর্ডে অগ্রাধিকার অনুযায়ী কার্ড সাজানো হয়েছে।', 'Decision ready: Dashboard cards prioritized.') }
       ];
     }
 
@@ -688,7 +719,11 @@ const dict = {
 
       const mult = Math.max(0.7, 1 - 0.05 * rainy + 0.035 * rainy + 0.0045 * eid);
       const margin = Math.max(0.06, 0.14 - 0.002 * sugar);
-      const baseDays = [14500, 14500, 14500, 14500, 17400, 17400, 15200];
+      const caTwin = isRealShopSession() ? shopState.csvAnalytics : null;
+      const realAvgDay = caTwin ? Math.max(500, Math.round(caTwin.totalRevenue / Math.max(1, caTwin.days))) : 0;
+      const baseDays = isRealShopSession()
+        ? (realAvgDay > 0 ? [0.95, 0.98, 1.0, 1.02, 1.18, 1.22, 1.05].map((f) => Math.round(realAvgDay * f)) : [0, 0, 0, 0, 0, 0, 0])
+        : [14500, 14500, 14500, 14500, 17400, 17400, 15200];
       const simDays = baseDays.map((v) => Math.round(v * mult));
       const totalSim = simDays.reduce((a, b) => a + b, 0);
       const profitSim = Math.round(totalSim * margin);
@@ -1150,6 +1185,19 @@ const dict = {
         renderShopContent();
         showToast(L('বিক্রি সম্পন্ন!', 'Sale recorded!'));
       });
+      document.getElementById('addBakiForm')?.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const nm = (document.getElementById('bakiNameIn')?.value || '').trim();
+        const ph = (document.getElementById('bakiPhoneIn')?.value || '').trim() || '01700-000000';
+        const amt = Number(document.getElementById('bakiAmtIn')?.value || 0);
+        if (!nm || amt <= 0) return;
+        const risk = amt >= 3000 ? 68 : amt >= 1500 ? 42 : 18;
+        shopState.baki.unshift({ nameBn: nm, nameEn: nm, phone: ph, due: amt, days: 1, risk });
+        document.getElementById('addBakiForm').reset();
+        saveRealShopLedger();
+        renderAll();
+        showToast(L(`✅ ${nm}-এর বাকি ${fmtTaka(amt)} যোগ হয়েছে!`, `✅ Added ${fmtTaka(amt)} credit for ${nm}!`));
+      });
 
       const openUp = () => document.getElementById('upgradeModal').classList.remove('hidden');
       document.getElementById('planSwitchBtn').addEventListener('click', openUp);
@@ -1201,26 +1249,49 @@ const dict = {
       ctx.fillStyle = 'rgba(251, 191, 36, 0.2)'; ctx.fillRect(24, 24, 210, 32);
       ctx.fillStyle = '#fbbf24'; ctx.font = 'bold 16px sans-serif';
       ctx.fillText(L('🔥 ১৫% সুপার সেভার কম্বো', '🔥 15% SUPER SAVER COMBO'), 36, 46);
-      ctx.fillStyle = '#ffffff'; ctx.font = 'bold 30px sans-serif';
-      ctx.fillText(L('ফার্মের লাল ডিম + তরল দুধ', 'Brown Farm Eggs + Fresh Milk'), 24, 112);
-      ctx.fillStyle = '#6ee7b7'; ctx.font = 'bold 22px sans-serif';
-      ctx.fillText(L('আজ মাত্র ৳১২.৭৫/পিস · ৫৫টি সীমিত স্টক!', 'Only ৳12.75/egg Today · 55 Units Left!'), 24, 158);
+      const isReal = isRealShopSession();
+      const p0 = shopState.products[0];
+      const p1 = shopState.products[1] || p0;
+      const headline = (isReal && p0)
+        ? (p1 && p1 !== p0 ? `${p0.nameBn.slice(0, 18)} + ${p1.nameBn.slice(0, 16)}` : p0.nameBn.slice(0, 34))
+        : L('ফার্মের লাল ডিম + তরল দুধ', 'Brown Farm Eggs + Fresh Milk');
+      const discP = p0 ? (p0.price * 0.85).toFixed(0) : '12.75';
+      const subline = (isReal && p0)
+        ? L(`আজ মাত্র ${fmtTaka(discP)} · ${fmtNum(p0.stock)}টি সীমিত স্টক!`, `Only ${fmtTaka(discP)} Today · ${p0.stock} Units Left!`)
+        : L('আজ মাত্র ৳১২.৭৫/পিস · ৫৫টি সীমিত স্টক!', 'Only ৳12.75/egg Today · 55 Units Left!');
+      const shopFooter = isReal
+        ? `${shopState.nameBn} · BizMind AI`
+        : L('রহিম ভাইয়ের মুদি দোকান · BizMind AI Waste Rescue', "Rahim's Grocery Store · BizMind AI Waste Rescue");
+      ctx.fillStyle = '#ffffff'; ctx.font = 'bold 26px sans-serif';
+      ctx.fillText(headline, 24, 112);
+      ctx.fillStyle = '#6ee7b7'; ctx.font = 'bold 21px sans-serif';
+      ctx.fillText(subline, 24, 158);
       ctx.fillStyle = '#cbd5e1'; ctx.font = '15px sans-serif';
-      ctx.fillText(L('রহিম ভাইয়ের মুদি দোকান · BizMind AI Waste Rescue', "Rahim's Grocery Store · BizMind AI Waste Rescue"), 24, 208);
+      ctx.fillText(shopFooter, 24, 208);
     }
 
     function renderFinSphere() {
-      const cash = Number(document.getElementById('p2FinCashSlider')?.value || 14000);
-      const need = 25000;
+      const isReal = isRealShopSession();
+      const ca = shopState.csvAnalytics;
+      const need = (isReal && ca && ca.reorderCost > 5000) ? Math.min(100000, Math.round(ca.reorderCost / 1000) * 1000) : 25000;
+      const slider = document.getElementById('p2FinCashSlider');
+      if (slider) slider.max = String(Math.max(25000, need));
+      const cash = Number(slider?.value || Math.min(14000, need));
       const gap = Math.max(0, need - cash);
-      const score = Math.min(100, 34 + 30 + Math.round((cash / need) * 20));
+      const score = Math.min(100, 34 + 30 + Math.round((Math.min(cash, need) / Math.max(1, need)) * 20) + (ca ? 6 : 0));
       document.getElementById('p2FinCashVal').textContent = fmtTaka(cash);
       document.getElementById('p2FinScoreVal').textContent = `${fmtNum(score)}/${fmtNum(100)}`;
       document.getElementById('p2FinGapVal').textContent = fmtTaka(gap);
-      document.getElementById('p2FinLetterBox').value = L(
-        `প্রিয় মেঘনা ট্রেডার্স,\nঈদের আগে ৳২৫,০০০ টাকার পণ্যের মধ্যে নগদ ${fmtTaka(cash)} দিয়ে বাকি ${fmtTaka(gap)} টাকা ৭ দিনের সাপ্লায়ার ক্রেডিটে নেওয়ার অনুরোধ করছি। আমাদের ৬ মাসের বিক্রি ও ৮৬% বাকি আদায় অনুযায়ী ক্রেডিট-রেডিনেস স্কোর ${fmtNum(score)}/১০০ (সিমুলেশন)।`,
-        `Dear Meghna Traders,\nAhead of Eid, we need ৳25,000 in stock. We can pay ${fmtTaka(cash)} upfront and request ${fmtTaka(gap)} on 7-day trade credit. Based on 6-month sales & 86% recovery rate, our Credit-Readiness Score is ${score}/100 (Simulation).`
-      );
+      document.getElementById('p2FinCashLbl').textContent = L(`হাতে নগদ টাকা (প্রয়োজন ${fmtTaka(need)}):`, `Cash on Hand (Need ${fmtTaka(need)}):`);
+      document.getElementById('p2FinLetterBox').value = isReal
+        ? L(
+            `প্রিয় সাপ্লায়ার,\n${shopState.nameBn}-এর আগামী স্টকের (${fmtTaka(need)}) মধ্যে নগদ ${fmtTaka(cash)} দিয়ে বাকি ${fmtTaka(gap)} ৭ দিনের সাপ্লায়ার ক্রেডিটে নেওয়ার অনুরোধ করছি। আমাদের ${ca ? fmtNum(ca.days) + ' দিনের আসল বিক্রি (' + fmtTaka(ca.totalRevenue) + ')' : 'দোকানের লেজার'} অনুযায়ী ক্রেডিট-রেডিনেস স্কোর ${fmtNum(score)}/১০০ (সিমুলেশন)।`,
+            `Dear Supplier,\nFor ${shopState.nameEn}, we need ${fmtTaka(need)} in stock. We can pay ${fmtTaka(cash)} upfront and request ${fmtTaka(gap)} on 7-day trade credit. Based on ${ca ? ca.days + '-day sales (' + fmtTaka(ca.totalRevenue) + ')' : 'our shop ledger'}, our Credit-Readiness Score is ${score}/100 (Simulation).`
+          )
+        : L(
+            `প্রিয় মেঘনা ট্রেডার্স,\nঈদের আগে ৳২৫,০০০ টাকার পণ্যের মধ্যে নগদ ${fmtTaka(cash)} দিয়ে বাকি ${fmtTaka(gap)} টাকা ৭ দিনের সাপ্লায়ার ক্রেডিটে নেওয়ার অনুরোধ করছি। আমাদের ৬ মাসের বিক্রি ও ৮৬% বাকি আদায় অনুযায়ী ক্রেডিট-রেডিনেস স্কোর ${fmtNum(score)}/১০০ (সিমুলেশন)।`,
+            `Dear Meghna Traders,\nAhead of Eid, we need ৳25,000 in stock. We can pay ${fmtTaka(cash)} upfront and request ${fmtTaka(gap)} on 7-day trade credit. Based on 6-month sales & 86% recovery rate, our Credit-Readiness Score is ${score}/100 (Simulation).`
+          );
     }
 
     function renderPart2UI() {
@@ -1247,15 +1318,31 @@ const dict = {
         ? `<span class="text-muted">${L('কোনো পেন্ডিং অফলাইন বিক্রি নেই — সবকিছু সিঙ্ক করা আছে।', 'No pending offline sales — everything is synced.')}</span>`
         : offlineSalesQueue.map((x) => `<div>⏳ <strong>${x.id}</strong> · ${x.item} (${fmtTaka(x.rev)})</div>`).join('');
 
-      const hwNext = runLocalHoltWinters([50, 65, 80, 100]);
+      const isRealP2 = isRealShopSession();
+      const caP2 = shopState.csvAnalytics;
+      const p0P2 = shopState.products[0];
+      const p1P2 = shopState.products[1] || p0P2;
+      let hwArr = [50, 65, 80, 100];
+      if (isRealP2 && caP2 && caP2.backtest.series.length >= 4) {
+        hwArr = caP2.backtest.series.slice(-4).map((s) => Math.max(10, Math.round(s.a / Math.max(1, caP2.avgPrice))));
+      }
+      const hwNext = runLocalHoltWinters(hwArr);
       document.getElementById('p2HwTitle').textContent = L('⚡ ব্রাউজারেই লোকাল Holt-Winters JS ফোরকাস্ট (ইন্টারনেট ছাড়াই চলে):', '⚡ Local In-Browser Holt-Winters JS Forecast (Zero Network Needed):');
-      document.getElementById('p2HwOutput').textContent = L(`সপ্তাহ ১-৪: [৫০, ৬৫, ৮০, ১০০] → ৫ম সপ্তাহের পূর্বাভাস: ${fmtNum(hwNext)} ইউনিট`, `W1–W4: [50, 65, 80, 100] → Next Week Forecast: ${hwNext} units`);
+      document.getElementById('p2HwOutput').textContent = L(
+        `শেষ ৪ পিরিয়ড: [${hwArr.map(fmtNum).join(', ')}] → পরবর্তী পূর্বাভাস: ${fmtNum(hwNext)} ইউনিট`,
+        `Last 4 periods: [${hwArr.join(', ')}] → Next Forecast: ${hwNext} units`
+      );
 
       document.getElementById('p2MktTitle').textContent = L('অটোনোমাস মার্কেটিং (খসড়া ও ১ ক্লিকে শেয়ার)', 'Autonomous Marketing (Draft & 1-Click Share)');
-      document.getElementById('p2PostCopyBox').value = L(
-        '📢 আজকের সুপার সেভার কম্বো — রহিম ভাইয়ের মুদি দোকান!\nফার্মের লাল ডিম (৫৫টি সীমিত স্টক) + তরল দুধ আজ পাচ্ছেন ১৫% ছাড়ে (ডিম মাত্র ৳১২.৭৫)! আজই আসুন।',
-        "📢 Today's Super Saver Combo — Rahim's Grocery!\nBrown Farm Eggs (55 limited stock) + Fresh Milk at 15% OFF (only ৳12.75/egg)! Visit today."
-      );
+      document.getElementById('p2PostCopyBox').value = (isRealP2 && p0P2)
+        ? L(
+            `📢 আজকের সুপার সেভার কম্বো — ${shopState.nameBn}!\n${p0P2.nameBn} (${fmtNum(p0P2.stock)}টি সীমিত স্টক)${p1P2 && p1P2 !== p0P2 ? ' + ' + p1P2.nameBn : ''} আজ পাচ্ছেন ১৫% ছাড়ে (মাত্র ${fmtTaka(Math.round(p0P2.price * 0.85))})! আজই আসুন।`,
+            `📢 Today's Super Saver Combo — ${shopState.nameEn}!\n${p0P2.nameEn} (${p0P2.stock} limited stock)${p1P2 && p1P2 !== p0P2 ? ' + ' + p1P2.nameEn : ''} at 15% OFF (only ${fmtTaka(Math.round(p0P2.price * 0.85))})! Visit today.`
+          )
+        : L(
+            '📢 আজকের সুপার সেভার কম্বো — রহিম ভাইয়ের মুদি দোকান!\nফার্মের লাল ডিম (৫৫টি সীমিত স্টক) + তরল দুধ আজ পাচ্ছেন ১৫% ছাড়ে (ডিম মাত্র ৳১২.৭৫)! আজই আসুন।',
+            "📢 Today's Super Saver Combo — Rahim's Grocery!\nBrown Farm Eggs (55 limited stock) + Fresh Milk at 15% OFF (only ৳12.75/egg)! Visit today."
+          );
       document.getElementById('p2DownloadBannerBtn').textContent = L('⬇ ব্যানার ছবি ডাউনলোড (PNG)', '⬇ Download Banner (PNG)');
       document.getElementById('p2SharePostBtn').textContent = L('📤 ১ ক্লিকে শেয়ার / কপি', '📤 1-Click Share / Copy');
       drawPromoBanner();
@@ -1796,13 +1883,27 @@ const dict = {
       // #32 Supplier Failure in Digital Twin
       if (document.getElementById('supFailTitle')) {
         document.getElementById('supFailTitle').textContent = L('সাপ্লায়ার ফেল করলে কী হবে? (What-If Scenario)', 'What If Supplier Fails for 7 Days?');
-        document.getElementById('toggleSupFailBtn').textContent = supFailActive ? L('সিনারিও বন্ধ করুন', 'Hide Scenario') : L('⚡ মেঘনা ট্রেডার্স ৭ দিন না দিলে?', '⚡ Simulate 7-Day Outage');
+        document.getElementById('toggleSupFailBtn').textContent = supFailActive
+          ? L('সিনারিও বন্ধ করুন', 'Hide Scenario')
+          : (isRealShopSession() ? L('⚡ মূল সাপ্লায়ার ৭ দিন না দিলে?', '⚡ Simulate 7-Day Outage') : L('⚡ মেঘনা ট্রেডার্স ৭ দিন না দিলে?', '⚡ Simulate 7-Day Outage'));
         const sb = document.getElementById('supFailBody');
         sb.classList.toggle('hidden', !supFailActive);
-        sb.innerHTML = L(
-          '<div>• মিনিকেট চাল (৫ কেজি): ৩ দিনে স্টক শেষ → ৪ দিনের আনুমানিক ক্ষতি ৳১৮,৭২০</div><div>• সয়াবিন তেল (২ লি.): ৫ দিনে স্টক শেষ → ২ দিনের আনুমানিক ক্ষতি ৳৫,২৫০</div><div class="text-rose-600 dark:text-rose-300 font-extrabold">মোট ঝুঁকি: ৳২৩,৯৭০ · সমাধান: ব্যাকআপ সাপ্লায়ারে ৩০% অর্ডার ভাগ করুন।</div>',
-          '<div>• Miniket Rice (5kg): Runs out in 3 days → 4d est. loss ৳18,720</div><div>• Soybean Oil (2L): Runs out in 5 days → 2d est. loss ৳5,250</div><div class="text-rose-600 dark:text-rose-300 font-extrabold">Total Exposure: ৳23,970 · Fix: Split 30% to Backup Supplier.</div>'
-        );
+        if (isRealShopSession() && shopState.products.length > 0) {
+          const sp0 = shopState.products[0];
+          const sp1 = shopState.products[1] || sp0;
+          const loss0 = Math.round(((sp0.forecast7d || 28) / 7) * 4 * sp0.price);
+          const loss1 = sp1 !== sp0 ? Math.round(((sp1.forecast7d || 14) / 7) * 2 * sp1.price) : 0;
+          const totLoss = loss0 + loss1;
+          sb.innerHTML = L(
+            `<div>• ${sp0.nameBn}: ৩ দিনে স্টক শেষ → ৪ দিনের আনুমানিক ক্ষতি ${fmtTaka(loss0)}</div>${sp1 !== sp0 ? `<div>• ${sp1.nameBn}: ৫ দিনে স্টক শেষ → ২ দিনের আনুমানিক ক্ষতি ${fmtTaka(loss1)}</div>` : ''}<div class="text-rose-600 dark:text-rose-300 font-extrabold">মোট ঝুঁকি: ${fmtTaka(totLoss)} · সমাধান: ব্যাকআপ সাপ্লায়ারে ৩০% অর্ডার ভাগ করুন।</div>`,
+            `<div>• ${sp0.nameEn}: Runs out in 3 days → 4d est. loss ${fmtTaka(loss0)}</div>${sp1 !== sp0 ? `<div>• ${sp1.nameEn}: Runs out in 5 days → 2d est. loss ${fmtTaka(loss1)}</div>` : ''}<div class="text-rose-600 dark:text-rose-300 font-extrabold">Total Exposure: ${fmtTaka(totLoss)} · Fix: Split 30% to Backup Supplier.</div>`
+          );
+        } else {
+          sb.innerHTML = L(
+            '<div>• মিনিকেট চাল (৫ কেজি): ৩ দিনে স্টক শেষ → ৪ দিনের আনুমানিক ক্ষতি ৳১৮,৭২০</div><div>• সয়াবিন তেল (২ লি.): ৫ দিনে স্টক শেষ → ২ দিনের আনুমানিক ক্ষতি ৳৫,২৫০</div><div class="text-rose-600 dark:text-rose-300 font-extrabold">মোট ঝুঁকি: ৳২৩,৯৭০ · সমাধান: ব্যাকআপ সাপ্লায়ারে ৩০% অর্ডার ভাগ করুন।</div>',
+            '<div>• Miniket Rice (5kg): Runs out in 3 days → 4d est. loss ৳18,720</div><div>• Soybean Oil (2L): Runs out in 5 days → 2d est. loss ৳5,250</div><div class="text-rose-600 dark:text-rose-300 font-extrabold">Total Exposure: ৳23,970 · Fix: Split 30% to Backup Supplier.</div>'
+          );
+        }
       }
 
       if (!document.getElementById('v5IncTitle')) return;
